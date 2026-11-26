@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,12 +42,15 @@ import com.example.aion_app.monitor.rule.behaviorName
 import com.example.aion_app.monitor.rule.excludeFromTouchRule
 import com.example.aion_app.monitor.rule.partLabel
 import com.example.aion_app.monitor.ui.theme.ShareTechMono
+import com.example.aion_app.watch.HR_STALE_MS
+import com.example.aion_app.watch.MIN_SAMPLES
+import com.example.aion_app.watch.WatchHeartRate
 import kotlin.math.max
 
 // ============================================================
 // 규칙모델 v3 모니터링 화면 (HTML 대시보드의 앱 버전)
 //   - 관절 33개 + 손 21×2 오버레이
-//   - 앙상블 확률 / 지속 시간 / 규칙·학습 점수 게이지
+//   - 앙상블 확률 / 심박수·심박 위험도 / 지속 시간 / 규칙·학습 점수 게이지
 //   - 행동 17가지 점수 (묶음별)
 //   - 터치 정도 f, 게임 중 스위치, fps
 // ============================================================
@@ -214,6 +219,7 @@ private fun OutputPanel(out: RuleV3Output?, onCycleSensitivity: () -> Unit) {
         )
         Gauge("앙상블 확률", t?.p, t?.p?.let { "%.2f".format(it) } ?: "—",
             tag = t?.mode?.label ?: "대기", color = t?.stage?.let { STAGE_COLOR[it] } ?: Blue)
+        HeartRateGauges()
         val d = t?.d ?: 0.0
         Gauge("지속 시간", d, "%.1fs / %.1fs".format(d * dur, dur),
             color = if (d >= 0.999) Red else if (d >= 0.5) Amber else Blue)
@@ -234,6 +240,63 @@ private fun OutputPanel(out: RuleV3Output?, onCycleSensitivity: () -> Unit) {
             Text("규칙모델 확률이 아직 보정되지 않았습니다. 지금 값은 설계 점수입니다.", color = InkDim, fontSize = 10.sp)
         }
     }
+}
+
+/** 게이지 막대의 심박 범위. HrFilter 의 유효 범위(40~180)와 같다 */
+private const val HR_GAUGE_MIN = 40.0
+private const val HR_GAUGE_MAX = 180.0
+
+/** 서버 판정 기준 (Server config/settings.py 의 HR_RISK_HIGH). 이 이상이면 '행동 + 심박 상승' → 위험 */
+private const val HR_RISK_HIGH = 0.7
+
+/**
+ * 갤럭시 워치 심박 (앙상블 확률 바로 아래).
+ *  - 심박수: 5초 평균 bpm. 막대는 40~180 bpm 구간 위치, 색은 심박 위험도 단계
+ *  - 심박 위험도: 개인 기준선(M·S) 대비 0~1. 서버로 보내는 hrRisk 와 같은 값
+ * 워치가 없거나 20초 넘게 끊기면 "--", 기준선이 모이기 전(약 3분 30초)에는 "판단 보류".
+ */
+@Composable
+private fun HeartRateGauges() {
+    val bpm by WatchHeartRate.displayBpm.collectAsState()
+    val hr by WatchHeartRate.hrState.collectAsState()
+    val pending by WatchHeartRate.pending.collectAsState()
+    val b = hr.baseline
+    val latestAt = hr.latestAt
+    val now = System.currentTimeMillis()
+    val risk = hr.risk(now)
+
+    val riskColor = when {
+        risk == null -> Blue
+        risk >= HR_RISK_HIGH -> Red
+        risk >= 0.3 -> Amber
+        else -> Green
+    }
+    val baselineTag = when {
+        latestAt == null -> "워치 대기 중"
+        b.ready -> "평소 %.0f ± %.1f".format(b.m, b.s)
+        else -> "기준선 %d/%d · 보류 %d".format(b.count, MIN_SAMPLES, pending)
+    }
+    Gauge(
+        "심박수",
+        bpm?.let { ((it - HR_GAUGE_MIN) / (HR_GAUGE_MAX - HR_GAUGE_MIN)) },
+        bpm?.let { "$it bpm" } ?: "-- bpm",
+        tag = baselineTag, color = riskColor,
+    )
+    val riskText = when {
+        risk != null -> "%.2f".format(risk)
+        latestAt != null && now - latestAt > HR_STALE_MS -> "연결 끊김"
+        latestAt == null -> "워치 없음"
+        else -> "판단 보류"
+    }
+    Gauge(
+        "심박 위험도", risk, riskText,
+        tag = when {
+            risk == null -> ""
+            risk >= HR_RISK_HIGH -> "상승 · 행동 시 알림"
+            else -> "평온 · 행동만이면 보류"
+        },
+        color = riskColor,
+    )
 }
 
 /** 기록 패널에 필요한 값과 버튼 동작 */
