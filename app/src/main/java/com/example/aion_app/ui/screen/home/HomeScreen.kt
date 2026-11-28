@@ -65,7 +65,7 @@ import com.example.aion_app.watch.HeartRateWindow
 
 @Composable
 fun HomeScreen(
-    classInfo: ClassInfo = ClassInfo(teacherName = "박서연", date = "2026.05.28(목)"),
+    classInfo: ClassInfo = ClassInfo(teacherName = "박서연", date = "05.28 목요일"),
     recentAlert: HomeAlert? = HomeAlert(
         message = "김지우 학생이 안정 상태에 도달했습니다.",
         timeText = "1분 전"
@@ -923,9 +923,9 @@ private fun StatsCard(
     }
 }
 
-/** "2026.08.21(목)" 형태로 오늘 날짜를 만든다 */
+/** "11.26 목요일" 형태로 오늘 날짜를 만든다 */
 fun todayText(): String {
-    val format = java.text.SimpleDateFormat("yyyy.MM.dd(E)", java.util.Locale.KOREA)
+    val format = java.text.SimpleDateFormat("MM.dd EEEE", java.util.Locale.KOREA)
     return format.format(java.util.Date())
 }
 

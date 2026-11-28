@@ -31,7 +31,7 @@ data class Student(
 // (학년·반 입력을 추가하게 되면 여기에 필드를 늘리면 된다)
 data class ClassInfo(
     val teacherName: String = "",   // 교사 이름
-    val date: String = ""           // 날짜 (예: "2026.08.21(목)")
+    val date: String = ""           // 날짜 (예: "11.26 목요일")
 )
 
 // 알림
