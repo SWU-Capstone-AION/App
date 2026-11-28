@@ -622,10 +622,10 @@ private fun StudentCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // 이름 + 성별·나이
+                // 이름 + 성별·나이 (세로 가운데 정렬)
                 Row(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = student.name,
@@ -637,8 +637,7 @@ private fun StudentCard(
                     Text(
                         text = "${student.gender} · ${student.age}세",
                         fontSize = 12.sp,
-                        color = GrayText,
-                        modifier = Modifier.padding(bottom = 1.dp)
+                        color = GrayText
                     )
                 }
 
