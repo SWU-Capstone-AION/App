@@ -122,24 +122,12 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
 // 우리반 아이들 섹션 헤더
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = "우리반 아이들",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${students.size}명",
-                    fontSize = 13.sp,
-                    color = GrayText,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-            }
+            Text(
+                text = "우리반 아이들",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -163,10 +151,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
 // 오늘의 학급 현황 섹션
-            ClassStatsSection(
-                stats = classStats,
-                dateText = classInfo.date.substringBefore("(")
-            )
+            ClassStatsSection(stats = classStats)
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -818,29 +803,16 @@ private fun StressBar(
 
 @Composable
 private fun ClassStatsSection(
-    stats: ClassStats,
-    dateText: String
+    stats: ClassStats
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         // 섹션 헤더
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = "오늘의 학급 현황",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = dateText,
-                fontSize = 12.sp,
-                color = GrayText,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-        }
+        Text(
+            text = "오늘의 학급 현황",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
