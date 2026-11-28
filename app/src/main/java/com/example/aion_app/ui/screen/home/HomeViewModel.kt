@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.aion_app.BuildConfig
 import com.example.aion_app.data.alert.AlertDto
+import com.example.aion_app.data.alert.AlertReadStore
 import com.example.aion_app.data.alert.AlertRepository
 import com.example.aion_app.data.alert.ChildStateDto
 import com.example.aion_app.data.alert.isToday
@@ -114,6 +115,8 @@ class HomeViewModel(
                             // 배너는 NEW · N분 전으로 시각을 알 수 있어서 문장 끝 (17:59)는 뺀다
                             message = alert.body.withoutTrailingTime(),
                             timeText = parseIsoDate(alert.occurredAt).toRelativeTime(),
+                            id = alert.id,
+                            isUnread = AlertReadStore.isUnread(alert.id),
                         )
                     }
 

@@ -549,15 +549,23 @@ private fun RecentAlertBanner(
                 .padding(vertical = 12.dp)
         ) {
             if (alert != null) {
+                // 확인 안 한 알림: "NEW · N분 전" / 확인한 알림: "N분 전"
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (alert.isUnread) {
+                        Text(
+                            text = "NEW",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Normal
+                        )
+                        Text(
+                            text = " · ",
+                            fontSize = 12.sp,
+                            color = Normal
+                        )
+                    }
                     Text(
-                        text = "NEW",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Normal
-                    )
-                    Text(
-                        text = " · ${alert.timeText}",
+                        text = alert.timeText,
                         fontSize = 12.sp,
                         color = Normal
                     )
@@ -1000,6 +1008,21 @@ fun HomeScreenLiveHeartRatePreview() {
 
     MaterialTheme {
         HomeScreen(students = base.map { it.copy(heartRate = shown[it.id]) })
+    }
+}
+
+// 교사가 이미 확인한 알림 (NEW 없이 'N분 전'만)
+@Preview(showBackground = true, showSystemUi = true, name = "알림 확인함")
+@Composable
+fun HomeScreenReadAlertPreview() {
+    MaterialTheme {
+        HomeScreen(
+            recentAlert = HomeAlert(
+                message = "김지우 학생이 안정 상태에 도달했습니다.",
+                timeText = "1분 전",
+                isUnread = false
+            )
+        )
     }
 }
 
