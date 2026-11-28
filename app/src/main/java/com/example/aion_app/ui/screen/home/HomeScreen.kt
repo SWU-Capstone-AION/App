@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 
@@ -603,7 +605,7 @@ private fun StudentCard(
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
-            .padding(16.dp)
+            .padding(StudentCardPadding)
             .alpha(cardAlpha)
     ) {
         Column {
@@ -656,7 +658,12 @@ private fun StudentCard(
             // 심박수 (활동중일 때만). 값이 없거나 20초 넘게 끊기면 "-- bpm"으로 보여서 끊김을 알 수 있다
             if (isActive) {
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = LightActive, thickness = 1.dp)
+                // 선만 카드 안쪽 여백을 무시하고 좌우 끝(테두리)까지 닿게 늘린다
+                HorizontalDivider(
+                    color = LightActive,
+                    thickness = 1.dp,
+                    modifier = Modifier.ignoreHorizontalPadding(StudentCardPadding)
+                )
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 숫자는 5초마다 최근 5초 평균으로 바뀐다 (HeartRateDisplay.kt)
@@ -665,6 +672,23 @@ private fun StudentCard(
         }
     }
 }
+
+// 아이 카드 안쪽 여백
+private val StudentCardPadding = 16.dp
+
+// 부모의 좌우 여백(padding)만큼 양옆으로 늘려서 그린다.
+// 카드 안의 구분선을 카드 테두리까지 닿게 할 때 쓴다.
+private fun Modifier.ignoreHorizontalPadding(padding: Dp): Modifier =
+    this.layout { measurable, constraints ->
+        val extra = (padding * 2).roundToPx()
+        val width = constraints.maxWidth + extra
+        val placeable = measurable.measure(
+            constraints.copy(minWidth = width, maxWidth = width)
+        )
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.place(x = -extra / 2, y = 0)
+        }
+    }
 
 // 아이들 리스트 활동 상태 점 크기.
 // 리포트 화면(ReportDetailScreen)의 상태 점과 같은 값을 쓴다.
