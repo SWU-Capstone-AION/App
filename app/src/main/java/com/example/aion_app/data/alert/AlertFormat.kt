@@ -24,16 +24,14 @@ internal fun parseIsoDate(text: String): Date {
     return Date()
 }
 
-/** "오늘 · 8월 27일" / "어제 · 8월 26일" / "8월 20일" */
+/** "8월 27일"(오늘) / "어제 · 8월 26일" / "8월 20일" */
 internal fun Date.toDateGroup(): String {
     val label = SimpleDateFormat("M월 d일", Locale.KOREA).format(this)
 
     val target = Calendar.getInstance().apply { time = this@toDateGroup }
-    val today = Calendar.getInstance()
     val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }
 
     return when {
-        target.isSameDay(today) -> "오늘 · $label"
         target.isSameDay(yesterday) -> "어제 · $label"
         else -> label
     }

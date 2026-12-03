@@ -14,7 +14,7 @@ data class NotificationItem(
     val message: String,                // 알림 내용
     val studentName: String,            // 관련 학생 이름 (필터용)
     val childId: String = "",           // 필터 매칭용 (동명이인 대비)
-    val dateGroup: String,              // "오늘 · 5월 28일", "어제 · 5월 27일" 등
+    val dateGroup: String,              // "5월 28일", "어제 · 5월 27일" 등
     val timeText: String,               // "2분 전"
     val isRead: Boolean = false         // 읽음 여부 (시안: 읽은 알림은 회색 배경)
 )

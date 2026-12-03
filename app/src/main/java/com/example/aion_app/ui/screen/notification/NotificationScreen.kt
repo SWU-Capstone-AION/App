@@ -419,7 +419,7 @@ private fun previewNotifications(): List<NotificationItem> = listOf(
         message = "김지우 학생이 정상 범위로 돌아왔어요.",
         studentName = "김지우",
         childId = "c1",
-        dateGroup = "오늘 · 8월 27일",
+        dateGroup = "8월 27일",
         timeText = "방금 전"
     ),
     NotificationItem(
@@ -428,7 +428,7 @@ private fun previewNotifications(): List<NotificationItem> = listOf(
         message = "즉시 상태를 확인하세요.",
         studentName = "김지우",
         childId = "c1",
-        dateGroup = "오늘 · 8월 27일",
+        dateGroup = "8월 27일",
         timeText = "5분 전"
     ),
     NotificationItem(
@@ -437,7 +437,7 @@ private fun previewNotifications(): List<NotificationItem> = listOf(
         message = "이주미 학생의 위험점수가 상승 중이에요.",
         studentName = "이주미",
         childId = "c2",
-        dateGroup = "오늘 · 8월 27일",
+        dateGroup = "8월 27일",
         timeText = "30분 전"
     ),
 )
