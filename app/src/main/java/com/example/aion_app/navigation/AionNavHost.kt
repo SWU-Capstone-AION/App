@@ -81,6 +81,7 @@ import com.example.aion_app.ui.screen.login.LoginViewModel
 
 import androidx.compose.runtime.collectAsState
 import com.example.aion_app.data.messaging.AlertBus
+import com.example.aion_app.data.alert.AlertReadStore
 import com.example.aion_app.ui.screen.home.Student
 import com.example.aion_app.ui.screen.home.StudentStatus
 import com.example.aion_app.ui.screen.home.StressLevel
@@ -638,12 +639,19 @@ fun AionNavHost() {
 
                 val students = homeViewModel.students
 
+                // 알림센터 진입·팝업 확인으로 '확인한 알림'이 바뀌면 바로 NEW 를 다시 계산한다
+                val readChanges by AlertReadStore.changes.collectAsState()
+                val recentAlert = homeViewModel.recentAlert?.let { alert ->
+                    readChanges // 값이 바뀌면 이 블록을 다시 계산하게 읽어 둔다
+                    alert.copy(isUnread = AlertReadStore.isUnread(alert.id))
+                }
+
                 HomeScreen(
                     classInfo = ClassInfo(
                         teacherName = myInfoViewModel.myInfo.name,
                         date = todayText()
                     ),
-                    recentAlert = homeViewModel.recentAlert,
+                    recentAlert = recentAlert,
                     students = students,
                     classStats = ClassStats(
                         activeCount = students.count { it.status == StudentStatus.ACTIVE },
@@ -967,7 +975,11 @@ fun AionNavHost() {
                         heartRate = null
                     ),
                     kind = alert.kind,
-                    onConfirm = { AlertBus.clear() },
+                    onConfirm = {
+                        // 팝업에서 확인한 알림은 홈 배너에서도 NEW 를 뗀다
+                        AlertReadStore.markRead(alert.alertId.toIntOrNull())
+                        AlertBus.clear()
+                    },
                     // 팝업이 떠 있는 중에 새 알림이 오면 흔들림 애니메이션
                     alertKey = alert
                 )

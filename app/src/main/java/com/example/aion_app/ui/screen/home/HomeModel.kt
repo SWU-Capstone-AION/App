@@ -31,13 +31,15 @@ data class Student(
 // (학년·반 입력을 추가하게 되면 여기에 필드를 늘리면 된다)
 data class ClassInfo(
     val teacherName: String = "",   // 교사 이름
-    val date: String = ""           // 날짜 (예: "2026.08.21(목)")
+    val date: String = ""           // 날짜 (예: "11.26 목요일")
 )
 
 // 알림
 data class HomeAlert(
-    val message: String,  // "김지우 학생이 안정 상태에 도달했습니다."
-    val timeText: String  // "1분 전"
+    val message: String,          // "김지우 학생이 안정 상태에 도달했습니다."
+    val timeText: String,         // "1분 전"
+    val id: Int = 0,              // 서버 알림 id (확인 여부 판단용)
+    val isUnread: Boolean = true  // 교사가 아직 확인 안 했으면 true → NEW 표시
 )
 
 // 오늘의 학급 현황

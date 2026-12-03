@@ -23,6 +23,7 @@ import com.example.aion_app.data.messaging.DangerAlert
 import com.example.aion_app.data.messaging.AlertKind
 
 import androidx.lifecycle.lifecycleScope
+import com.example.aion_app.data.alert.AlertReadStore
 import com.example.aion_app.data.alert.AlertRepository
 import kotlinx.coroutines.launch
 
@@ -49,6 +50,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 홈 배너 NEW 표시용 '확인한 알림' 저장소
+        AlertReadStore.init(this)
 
         createNotificationChannel()
         requestNotificationPermission()

@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 
@@ -65,7 +67,7 @@ import com.example.aion_app.watch.HeartRateWindow
 
 @Composable
 fun HomeScreen(
-    classInfo: ClassInfo = ClassInfo(teacherName = "박서연", date = "2026.05.28(목)"),
+    classInfo: ClassInfo = ClassInfo(teacherName = "박서연", date = "05.28 목요일"),
     recentAlert: HomeAlert? = HomeAlert(
         message = "김지우 학생이 안정 상태에 도달했습니다.",
         timeText = "1분 전"
@@ -122,24 +124,12 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
 // 우리반 아이들 섹션 헤더
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = "우리반 아이들",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "${students.size}명",
-                    fontSize = 13.sp,
-                    color = GrayText,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
-            }
+            Text(
+                text = "우리반 아이들",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -163,10 +153,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
 // 오늘의 학급 현황 섹션
-            ClassStatsSection(
-                stats = classStats,
-                dateText = classInfo.date.substringBefore("(")
-            )
+            ClassStatsSection(stats = classStats)
 
             Spacer(modifier = Modifier.height(24.dp))
         }
@@ -562,15 +549,23 @@ private fun RecentAlertBanner(
                 .padding(vertical = 12.dp)
         ) {
             if (alert != null) {
+                // 확인 안 한 알림: "NEW · N분 전" / 확인한 알림: "N분 전"
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (alert.isUnread) {
+                        Text(
+                            text = "NEW",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Normal
+                        )
+                        Text(
+                            text = " · ",
+                            fontSize = 12.sp,
+                            color = Normal
+                        )
+                    }
                     Text(
-                        text = "NEW",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Normal
-                    )
-                    Text(
-                        text = " · ${alert.timeText}",
+                        text = alert.timeText,
                         fontSize = 12.sp,
                         color = Normal
                     )
@@ -618,7 +613,7 @@ private fun StudentCard(
                 shape = RoundedCornerShape(10.dp)
             )
             .clickable(onClick = onClick)
-            .padding(16.dp)
+            .padding(StudentCardPadding)
             .alpha(cardAlpha)
     ) {
         Column {
@@ -635,10 +630,10 @@ private fun StudentCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // 이름 + 성별·나이
+                // 이름 + 성별·나이 (세로 가운데 정렬)
                 Row(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.Bottom
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = student.name,
@@ -650,8 +645,7 @@ private fun StudentCard(
                     Text(
                         text = "${student.gender} · ${student.age}세",
                         fontSize = 12.sp,
-                        color = GrayText,
-                        modifier = Modifier.padding(bottom = 1.dp)
+                        color = GrayText
                     )
                 }
 
@@ -671,7 +665,12 @@ private fun StudentCard(
             // 심박수 (활동중일 때만). 값이 없거나 20초 넘게 끊기면 "-- bpm"으로 보여서 끊김을 알 수 있다
             if (isActive) {
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = LightActive, thickness = 1.dp)
+                // 선만 카드 안쪽 여백을 무시하고 좌우 끝(테두리)까지 닿게 늘린다
+                HorizontalDivider(
+                    color = LightActive,
+                    thickness = 1.dp,
+                    modifier = Modifier.ignoreHorizontalPadding(StudentCardPadding)
+                )
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // 숫자는 5초마다 최근 5초 평균으로 바뀐다 (HeartRateDisplay.kt)
@@ -680,6 +679,23 @@ private fun StudentCard(
         }
     }
 }
+
+// 아이 카드 안쪽 여백
+private val StudentCardPadding = 16.dp
+
+// 부모의 좌우 여백(padding)만큼 양옆으로 늘려서 그린다.
+// 카드 안의 구분선을 카드 테두리까지 닿게 할 때 쓴다.
+private fun Modifier.ignoreHorizontalPadding(padding: Dp): Modifier =
+    this.layout { measurable, constraints ->
+        val extra = (padding * 2).roundToPx()
+        val width = constraints.maxWidth + extra
+        val placeable = measurable.measure(
+            constraints.copy(minWidth = width, maxWidth = width)
+        )
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.place(x = -extra / 2, y = 0)
+        }
+    }
 
 // 아이들 리스트 활동 상태 점 크기.
 // 리포트 화면(ReportDetailScreen)의 상태 점과 같은 값을 쓴다.
@@ -818,29 +834,16 @@ private fun StressBar(
 
 @Composable
 private fun ClassStatsSection(
-    stats: ClassStats,
-    dateText: String
+    stats: ClassStats
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         // 섹션 헤더
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            Text(
-                text = "오늘의 학급 현황",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = dateText,
-                fontSize = 12.sp,
-                color = GrayText,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
-        }
+        Text(
+            text = "오늘의 학급 현황",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -923,9 +926,9 @@ private fun StatsCard(
     }
 }
 
-/** "2026.08.21(목)" 형태로 오늘 날짜를 만든다 */
+/** "11.26 목요일" 형태로 오늘 날짜를 만든다 */
 fun todayText(): String {
-    val format = java.text.SimpleDateFormat("yyyy.MM.dd(E)", java.util.Locale.KOREA)
+    val format = java.text.SimpleDateFormat("MM.dd EEEE", java.util.Locale.KOREA)
     return format.format(java.util.Date())
 }
 
@@ -1005,6 +1008,21 @@ fun HomeScreenLiveHeartRatePreview() {
 
     MaterialTheme {
         HomeScreen(students = base.map { it.copy(heartRate = shown[it.id]) })
+    }
+}
+
+// 교사가 이미 확인한 알림 (NEW 없이 'N분 전'만)
+@Preview(showBackground = true, showSystemUi = true, name = "알림 확인함")
+@Composable
+fun HomeScreenReadAlertPreview() {
+    MaterialTheme {
+        HomeScreen(
+            recentAlert = HomeAlert(
+                message = "김지우 학생이 안정 상태에 도달했습니다.",
+                timeText = "1분 전",
+                isUnread = false
+            )
+        )
     }
 }
 

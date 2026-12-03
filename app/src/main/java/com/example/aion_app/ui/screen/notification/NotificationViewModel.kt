@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.aion_app.data.alert.AlertDto
+import com.example.aion_app.data.alert.AlertReadStore
 import com.example.aion_app.data.alert.AlertRepository
 import com.example.aion_app.data.alert.parseIsoDate
 import com.example.aion_app.data.alert.toDateGroup
@@ -45,6 +46,8 @@ class NotificationViewModel(
             alertRepository.getAlerts()
                 .onSuccess { alerts ->
                     notifications = alerts.map { it.toNotificationItem() }
+                    // 알림센터에서 목록을 봤으니 여기까지는 확인한 것으로 친다 (홈 배너 NEW 제거)
+                    AlertReadStore.markRead(alerts.maxOfOrNull { it.id })
                     // 같은 아동이 여러 번 나오므로 childId 기준으로 한 번씩만
                     children = alerts
                         .map { it.childId to it.childName }
