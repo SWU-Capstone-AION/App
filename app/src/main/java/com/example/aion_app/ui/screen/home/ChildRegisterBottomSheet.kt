@@ -40,7 +40,9 @@ fun ChildRegisterBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = White
+        containerColor = White,
+        // 상단 회색 손잡이 바 가로 60dp
+        dragHandle = { BottomSheetDefaults.DragHandle(width = 60.dp) }
     ) {
         Column(
             modifier = Modifier
