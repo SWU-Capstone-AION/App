@@ -1,7 +1,10 @@
 package com.example.aion_app.ui.screen.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -9,6 +12,8 @@ import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,8 +23,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aion_app.ui.theme.AionTheme
+import com.example.aion_app.ui.theme.GreyDarkHover
 import com.example.aion_app.ui.theme.GreyLightHover
-import com.example.aion_app.ui.theme.GreyNormalActive
+import com.example.aion_app.ui.theme.LightActive
+import com.example.aion_app.ui.theme.LightHover
 import com.example.aion_app.ui.theme.Normal
 import com.example.aion_app.ui.theme.TextPrimary
 import com.example.aion_app.ui.theme.White
@@ -78,6 +85,9 @@ fun ChildRegisterBottomSheet(
     }
 }
 
+// 피그마 'GUI 최종' 컴포넌트 색
+//   기본   : 카드 흰색 + 테두리 Light :active / 아이콘 칸 회색(GreyLightHover) + 테두리 Light :hover
+//   누를 때: 카드 Light :hover + 테두리 Normal / 아이콘 칸 흰색
 @Composable
 private fun RegisterOptionItem(
     icon: ImageVector,
@@ -85,45 +95,60 @@ private fun RegisterOptionItem(
     description: String,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val cardShape = RoundedCornerShape(10.dp)
+    val cardColor = if (isPressed) LightHover else White
+    val cardBorder = if (isPressed) Normal else LightActive
+    val iconBoxColor = if (isPressed) White else GreyLightHover
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(GreyLightHover)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .clip(cardShape)
+            .background(cardColor)
+            .border(1.dp, cardBorder, cardShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,   // 누를 때 색은 위 cardColor 로 표시한다
+                onClick = onClick
+            )
+            .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 아이콘 (흰 동그라미 안에)
+        // 아이콘 칸 (둥근 네모)
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(White),
+                .size(50.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconBoxColor)
+                .border(1.dp, LightHover, RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = Normal,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(24.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(16.dp))
 
         Column {
             Text(
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = TextPrimary
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = description,
                 fontSize = 12.sp,
-                color = GreyNormalActive
+                fontWeight = FontWeight.Medium,
+                color = GreyDarkHover
             )
         }
     }
