@@ -1150,7 +1150,7 @@ fun ReportDetailScreenPreview() {
         ReportDetailContent(
             student = defaultReportStudents()[1],
             period = ReportPeriod.DAILY,
-            dateLabel = "08.26 수",
+            dateLabel = "08.26",
             nextEnabled = false,
             fileDateLabel = "2026.08.26",
             daily = ReportLoadState.Success(previewDailyReport()),

@@ -77,7 +77,7 @@ data class ChartBar(
 // ---------- 일간 ----------
 
 data class DailyReport(
-    val dateLabel: String,        // "08.26 수"
+    val dateLabel: String,        // "08.26"
     val detailDateLabel: String,  // "2026.08.26"
     val cautionCount: Int,
     val dangerCount: Int,
@@ -95,7 +95,7 @@ data class HeatCell(
 )
 
 data class WeeklyReport(
-    val dateLabel: String,        // "08.24 월 - 08.28 금"
+    val dateLabel: String,        // "08.24 - 08.28"
     val detailDateLabel: String,  // "2026.08.24 - 08.28"
     val cautionCount: Int,
     val dangerCount: Int,
@@ -136,7 +136,6 @@ data class StudentReport(
 
 object ReportDates {
 
-    private val WEEKDAY_KR = arrayOf("일", "월", "화", "수", "목", "금", "토")
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     fun today(): Calendar = Calendar.getInstance().apply {
@@ -177,10 +176,8 @@ object ReportDates {
         return Calendar.getInstance().apply { clear(); set(y, m - 1, d) }
     }
 
-    fun dailyLabel(cal: Calendar): String {
-        val dow = WEEKDAY_KR[cal.get(Calendar.DAY_OF_WEEK) - 1]
-        return "${p2(cal.get(Calendar.MONTH) + 1)}.${p2(cal.get(Calendar.DAY_OF_MONTH))} $dow"
-    }
+    /** "08.26" */
+    fun dailyLabel(cal: Calendar): String = mmdd(cal)
 
     fun dailyDetailLabel(cal: Calendar): String =
         "${cal.get(Calendar.YEAR)}.${p2(cal.get(Calendar.MONTH) + 1)}.${p2(cal.get(Calendar.DAY_OF_MONTH))}"
@@ -219,12 +216,12 @@ object ReportDates {
         return Math.round(diff.toDouble() / DAY_MS).toInt()
     }
 
-    private fun weeklyLabel(start: Calendar, end: Calendar): String {
-        val startDow = WEEKDAY_KR[start.get(Calendar.DAY_OF_WEEK) - 1]
-        val endDow = WEEKDAY_KR[end.get(Calendar.DAY_OF_WEEK) - 1]
-        return "${p2(start.get(Calendar.MONTH) + 1)}.${p2(start.get(Calendar.DAY_OF_MONTH))} $startDow - " +
-                "${p2(end.get(Calendar.MONTH) + 1)}.${p2(end.get(Calendar.DAY_OF_MONTH))} $endDow"
-    }
+    /** "08.24 - 08.28" */
+    private fun weeklyLabel(start: Calendar, end: Calendar): String =
+        "${mmdd(start)} - ${mmdd(end)}"
+
+    private fun mmdd(cal: Calendar): String =
+        "${p2(cal.get(Calendar.MONTH) + 1)}.${p2(cal.get(Calendar.DAY_OF_MONTH))}"
 
     private fun weeklyDetailLabel(start: Calendar, end: Calendar): String =
         "${start.get(Calendar.YEAR)}.${p2(start.get(Calendar.MONTH) + 1)}.${p2(start.get(Calendar.DAY_OF_MONTH))} - " +
@@ -294,7 +291,7 @@ private fun hourBar(hour: Int, score: Int?) = ChartBar(
 )
 
 fun previewDailyReport(): DailyReport = DailyReport(
-    dateLabel = "08.26 수",
+    dateLabel = "08.26",
     detailDateLabel = "2026.08.26",
     cautionCount = 7,
     dangerCount = 5,
@@ -312,7 +309,7 @@ fun previewDailyReport(): DailyReport = DailyReport(
 )
 
 fun previewWeeklyReport(): WeeklyReport = WeeklyReport(
-    dateLabel = "08.24 월 - 08.28 금",
+    dateLabel = "08.24 - 08.28",
     detailDateLabel = "2026.08.24 - 08.28",
     cautionCount = 20,
     dangerCount = 10,
