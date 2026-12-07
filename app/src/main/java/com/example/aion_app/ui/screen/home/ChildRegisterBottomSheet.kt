@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,6 +49,10 @@ fun ChildRegisterBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = White,
+        // 기본값(1dp)이면 테마 파랑이 살짝 섞여 시트가 연파랑으로 보인다 → 0 으로 순수 흰색
+        tonalElevation = 0.dp,
+        // 시트 뒤 화면을 덮는 색 (피그마: #585B60, 15%)
+        scrimColor = Color(0x26585B60),
         // 상단 회색 손잡이 바 가로 60dp
         dragHandle = { BottomSheetDefaults.DragHandle(width = 60.dp) }
     ) {
