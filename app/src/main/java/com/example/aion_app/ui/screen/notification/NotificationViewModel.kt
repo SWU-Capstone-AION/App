@@ -92,6 +92,7 @@ private fun AlertDto.toNotificationItem(): NotificationItem {
         type = when (level) {
             "DANGER" -> NotificationType.DANGER
             "CAUTION" -> NotificationType.CAUTION
+            "HELP" -> NotificationType.HELP
             else -> NotificationType.STABLE
         },
         message = body,
