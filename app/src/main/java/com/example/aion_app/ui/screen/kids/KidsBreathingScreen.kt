@@ -74,7 +74,7 @@ fun KidsBreathingScreen(
     onHelpRequest: () -> Unit = {},
     // 워치 심박 (WatchHeartRate.hrState). null 이면 심박 없이 4회만 한다 (프리뷰 등)
     heartRate: StateFlow<HrState>? = null,
-    // completed = true 면 진정(심박이 내려감 또는 4회 완료), false 면 시간 초과로 빠져나온 것
+    // completed = true 면 진정(심박이 내려감 또는 4회 완료), false 면 시간 초과나 X 로 빠져나온 것
     onFinish: (completed: Boolean) -> Unit = {}
 ) {
     var breath by remember { mutableIntStateOf(1) }
@@ -169,7 +169,9 @@ fun KidsBreathingScreen(
         KidsHomeTopBar(
             points = null,          // 호흡 중에는 구슬주머니를 숨긴다 (시안 기준)
             onProfileClick = onProfileClick,
-            onDark = true
+            onDark = true,
+            // 오른쪽 위 X: 호흡을 그만두고 홈으로 돌아간다 (완료로 치지 않음)
+            onCloseClick = { end(false, "아이가 X를 눌러 종료") }
         )
 
         Text(
