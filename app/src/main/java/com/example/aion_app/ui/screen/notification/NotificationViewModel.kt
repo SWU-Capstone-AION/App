@@ -11,6 +11,7 @@ import com.example.aion_app.data.alert.AlertRepository
 import com.example.aion_app.data.alert.parseIsoDate
 import com.example.aion_app.data.alert.toDateGroup
 import com.example.aion_app.data.alert.toRelativeTime
+import com.example.aion_app.data.alert.withoutTrailingTime
 import kotlinx.coroutines.launch
 
 // ============================================
@@ -95,7 +96,7 @@ private fun AlertDto.toNotificationItem(): NotificationItem {
             "HELP" -> NotificationType.HELP
             else -> NotificationType.STABLE
         },
-        message = body,
+        message = body.withoutTrailingTime(),
         studentName = childName,
         childId = childId,
         dateGroup = occurred.toDateGroup(),

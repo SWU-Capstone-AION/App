@@ -50,3 +50,14 @@ internal fun Date.isToday(): Boolean {
 private fun Calendar.isSameDay(other: Calendar): Boolean =
     get(Calendar.YEAR) == other.get(Calendar.YEAR) &&
             get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
+
+/**
+ * 서버 알림 문장 끝에 붙은 시각 "(17:59)"를 지운다.
+ * 시각 뒤에 마침표가 있어도 시각만 지우고 마침표는 남긴다.
+ * 이 모양이 아니면 문장을 그대로 돌려준다.
+ * 알림센터·홈 배너는 'N분 전'으로 시각을 보여주므로 문장 속 시각은 뺀다.
+ */
+private val TrailingTimeRegex = Regex("""\s*\(\s*\d{1,2}:\d{2}(:\d{2})?\s*\)(?=\s*[.!]?\s*$)""")
+
+internal fun String.withoutTrailingTime(): String =
+    replace(TrailingTimeRegex, "").trimEnd()

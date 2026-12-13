@@ -13,6 +13,7 @@ import com.example.aion_app.data.alert.ChildStateDto
 import com.example.aion_app.data.alert.isToday
 import com.example.aion_app.data.alert.parseIsoDate
 import com.example.aion_app.data.alert.toRelativeTime
+import com.example.aion_app.data.alert.withoutTrailingTime
 import com.example.aion_app.data.auth.AuthRepository
 import com.example.aion_app.data.auth.FirebaseAuthRepository
 import com.example.aion_app.data.messaging.AlertBus
@@ -180,16 +181,6 @@ class HomeViewModel(
         const val LEVEL_HELP = "HELP"
     }
 }
-
-/**
- * 서버 알림 문장 끝에 붙은 시각 "(17:59)"를 지운다.
- * 시각 뒤에 마침표가 있어도 시각만 지우고 마침표는 남긴다.
- * 이 모양이 아니면 문장을 그대로 돌려준다.
- */
-private val TrailingTimeRegex = Regex("""\s*\(\s*\d{1,2}:\d{2}(:\d{2})?\s*\)(?=\s*[.!]?\s*$)""")
-
-internal fun String.withoutTrailingTime(): String =
-    replace(TrailingTimeRegex, "").trimEnd()
 
 /** 서버 응답 → 홈 화면 카드 모델 */
 private fun ChildStateDto.toStudent(): Student = Student(
