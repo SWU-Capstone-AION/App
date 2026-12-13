@@ -4,13 +4,14 @@ package com.example.aion_app.ui.screen.notification
 enum class NotificationType(val label: String) {
     DANGER("위험"),
     CAUTION("주의"),
-    STABLE("안정")
+    STABLE("안정"),
+    HELP("도움 요청")   // 아동앱 「도움이 필요해요」 버튼
 }
 
 // 알림 아이템
 data class NotificationItem(
     val id: String,
-    val type: NotificationType,         // 위험/주의/안정
+    val type: NotificationType,         // 위험/주의/안정/도움 요청
     val message: String,                // 알림 내용
     val studentName: String,            // 관련 학생 이름 (필터용)
     val childId: String = "",           // 필터 매칭용 (동명이인 대비)

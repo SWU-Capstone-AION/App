@@ -310,7 +310,7 @@ private fun SwipeableNotificationCard(
 
 @Composable
 private fun NotificationCard(item: NotificationItem) {
-    // 위험 #C05C47(Red) / 주의 #CC8D42(Orange) / 안정 #629F7D(Green)
+    // 위험 #C05C47(Red) / 주의 #CC8D42(Orange) / 안정 #629F7D(Green) / 도움 요청 #6495ED(Normal)
     val (barColor, iconBgColor, iconRes) = when (item.type) {
         NotificationType.DANGER -> NotificationStyle(
             barColor = Red,
@@ -326,6 +326,12 @@ private fun NotificationCard(item: NotificationItem) {
             barColor = Green,
             iconBgColor = Green.copy(alpha = 0.14f),
             iconRes = R.drawable.noti_stable
+        )
+        // 아동앱 「도움이 필요해요」 버튼, 홈 도움 요청 팝업과 같은 손 아이콘
+        NotificationType.HELP -> NotificationStyle(
+            barColor = Normal,
+            iconBgColor = Normal.copy(alpha = 0.14f),
+            iconRes = R.drawable.hand_icon
         )
     }
 
@@ -413,6 +419,15 @@ private data class NotificationStyle(
 
 // 프리뷰 전용 더미 데이터
 private fun previewNotifications(): List<NotificationItem> = listOf(
+    NotificationItem(
+        id = "7",
+        type = NotificationType.HELP,
+        message = "김지우 학생이 도움을 요청했어요.",
+        studentName = "김지우",
+        childId = "c1",
+        dateGroup = "8월 27일",
+        timeText = "방금 전"
+    ),
     NotificationItem(
         id = "4",
         type = NotificationType.STABLE,
