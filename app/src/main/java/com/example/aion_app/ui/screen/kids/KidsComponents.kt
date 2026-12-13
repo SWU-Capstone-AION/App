@@ -510,6 +510,7 @@ fun KidsOrb(
 // ------------------------------------------------------------
 // points 가 null 이면 구슬주머니를 숨긴다 (호흡 화면).
 // onDark 는 배경이 어두운 호흡 화면용 — 로고와 마이페이지 아이콘을 흰색 버전으로 바꾼다.
+// onCloseClick 을 넘기면 오른쪽 위에 마이페이지 대신 X(닫기) 아이콘을 띄운다 (호흡 화면).
 // onPointsClick 을 넘기면 배지를 눌러 구슬 주머니 팝업을 열 수 있다.
 //   (안 넘기면 표시만 되고 눌리지 않는다 — 호흡 화면 등)
 @Composable
@@ -517,7 +518,8 @@ fun BoxScope.KidsHomeTopBar(
     points: Int?,
     onProfileClick: () -> Unit,
     onDark: Boolean = false,
-    onPointsClick: (() -> Unit)? = null
+    onPointsClick: (() -> Unit)? = null,
+    onCloseClick: (() -> Unit)? = null
 ) {
     // 로고와 마이페이지를 한 Row 에 묶어야 로고 높이가 얼마든 세로 가운데가 맞는다.
     // (각각 top padding 을 주면 로고 에셋이 바뀔 때마다 다시 맞춰야 한다)
@@ -541,16 +543,28 @@ fun BoxScope.KidsHomeTopBar(
                 .height(40.dp)
         )
 
-        Image(
-            painter = painterResource(
-                if (onDark) R.drawable.mypage_white else R.drawable.mypage_active
-            ),
-            contentDescription = "내 정보",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .size(26.dp)
-                .clickable { onProfileClick() }
-        )
+        if (onCloseClick != null) {
+            // 흰색 원 + X 아이콘 (디자인팀 에셋 X_Icon)
+            Image(
+                painter = painterResource(R.drawable.x_icon),
+                contentDescription = "닫기",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(26.dp)
+                    .clickable { onCloseClick() }
+            )
+        } else {
+            Image(
+                painter = painterResource(
+                    if (onDark) R.drawable.mypage_white else R.drawable.mypage_active
+                ),
+                contentDescription = "내 정보",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(26.dp)
+                    .clickable { onProfileClick() }
+            )
+        }
     }
 
     if (points != null) {

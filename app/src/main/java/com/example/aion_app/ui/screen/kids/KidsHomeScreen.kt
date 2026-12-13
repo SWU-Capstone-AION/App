@@ -274,7 +274,8 @@ fun KidsHomeScreen(
                     } else {
                         KidsPromptHelpStyle
                     },
-                    onConfirm = { mode = KidsHomeMode.BREATHING }
+                    onConfirm = { mode = KidsHomeMode.BREATHING },
+                    onCancel = { mode = KidsHomeMode.CALM }
                 )
             }
 
@@ -547,14 +548,16 @@ private fun KidsMonitorButton(
 // ============================================================
 // 진정 제안 팝업
 // ============================================================
-// 시안 기준 폭 329, '좋아요' 버튼은 카드 하단을 꽉 채운다.
+// 시안 기준 폭 329, 하단은 '취소'·'좋아요' 버튼이 반씩 채운다.
 // 아이가 실수로 닫아버리지 않도록 바깥 탭으로는 닫히지 않게 했다.
 @Composable
 private fun BoxScope.KidsCalmPromptDialog(
     // 감지로 떴는지 도움 요청으로 떴는지에 따라 문구·아이콘·색이 다르다.
     // (KidsPromptDetectedStyle / KidsPromptHelpStyle)
     style: KidsPromptStyle,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    // 취소: 팝업만 닫고 평소 화면으로 돌아간다 (호흡 가이드는 시작하지 않음)
+    onCancel: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier
@@ -602,20 +605,42 @@ private fun BoxScope.KidsCalmPromptDialog(
 
             Spacer(Modifier.height(24.dp))
 
-            Box(
+            // 하단 버튼: 왼쪽 '취소'(팝업만 닫기) / 오른쪽 '좋아요'(호흡 가이드 시작). 반반 나눈다.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(KidsItemHeight)
-                    .background(style.buttonColor)
-                    .clickable { onConfirm() },
-                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "좋아요",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = White
-                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(GreyLightHover)
+                        .clickable { onCancel() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "취소",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AionTextDark
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(style.buttonColor)
+                        .clickable { onConfirm() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "좋아요",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = White
+                    )
+                }
             }
         }
     }
