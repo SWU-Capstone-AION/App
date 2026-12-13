@@ -2,6 +2,7 @@ package com.example.aion_app.ui.screen.login
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import com.example.aion_app.ui.theme.AionTheme
 import com.example.aion_app.ui.theme.GrayText
 import com.example.aion_app.ui.theme.GreyLightHover
 import com.example.aion_app.ui.theme.LightHover
+import com.example.aion_app.ui.theme.Normal
 import com.example.aion_app.ui.theme.TextPrimary
 import com.example.aion_app.ui.theme.White
 
@@ -378,8 +380,12 @@ private fun TypeSelectButton(
         modifier = modifier
             .height(48.dp)
             .clip(RoundedCornerShape(8.dp))
-            // 선택 상태 = Blue Light:hover (#E8EFFC). 배경만 바뀌고 글자색은 동일.
+            // 선택 상태 = Blue Light:hover (#E8EFFC) 배경 + Normal (#6495ED) 테두리. 글자색은 동일.
             .background(if (isSelected) LightHover else GreyLightHover)
+            .then(
+                if (isSelected) Modifier.border(1.dp, Normal, RoundedCornerShape(8.dp))
+                else Modifier
+            )
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
