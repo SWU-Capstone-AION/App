@@ -639,23 +639,20 @@ private fun InsightCard(insight: AiInsight) {
 }
 
 /**
- * 행동 카드: 행동유형+건수를 많은 순으로 모두 그린다 (같은 건수는 가나다순으로 이미 정렬돼 옴).
- * '가장 많이 감지된 행동이에요.' 는 최다 건수 줄 바로 아래 — 최다가 여럿이면 그 마지막 줄 아래에 둔다.
+ * 행동 카드: 가장 많이 감지된 행동과 건수만 보여준다.
+ * 최다 건수가 같은 행동이 여럿이면 하나만 고를 수 없으므로 그 행동들은 함께 보여준다.
  */
 @Composable
 private fun BehaviorRanking(insight: AiInsight) {
-    val rows = insight.behaviors
-    val topCount = rows.first().count
-    val topEnd = rows.indexOfLast { it.count == topCount }
+    val topCount = insight.behaviors.first().count
+    val topRows = insight.behaviors.filter { it.count == topCount }
 
-    rows.forEachIndexed { index, row ->
-        if (index > 0) Spacer(modifier = Modifier.height(if (index == topEnd + 1) 12.dp else 4.dp))
+    topRows.forEachIndexed { index, row ->
+        if (index > 0) Spacer(modifier = Modifier.height(4.dp))
         InsightTitle("${row.name} ${row.count}건")
-        if (index == topEnd) {
-            Spacer(modifier = Modifier.height(6.dp))
-            InsightDescription(insight.description)
-        }
     }
+    Spacer(modifier = Modifier.height(6.dp))
+    InsightDescription(insight.description)
 }
 
 @Composable
