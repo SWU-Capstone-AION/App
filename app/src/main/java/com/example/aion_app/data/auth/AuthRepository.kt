@@ -59,6 +59,17 @@ interface AuthRepository {
      */
     suspend fun unlinkChild(childUid: String): Result<Unit>
 
+    /**
+     * 교사가 아이 계정을 대신 만든다 (교사앱 「새 계정 만들기」).
+     * 교사는 로그인된 상태 그대로 두고, 만든 아이는 처음부터 이 교사 반에 연결된다.
+     * 감각특성·상동행동은 비워 두고, 나중에 아이 마이페이지에서 채운다.
+     */
+    suspend fun createChildForTeacher(
+        loginId: String,
+        password: String,
+        profile: ChildProfile
+    ): Result<Unit>
+
     /** 로그아웃. 이 기기로 알림이 계속 가지 않도록 FCM 토큰도 지운다. */
     suspend fun logout()
 }
@@ -202,6 +213,15 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun unlinkChild(childUid: String): Result<Unit> {
         delay(400)
         return Result.success(Unit)
+    }
+
+    override suspend fun createChildForTeacher(
+        loginId: String,
+        password: String,
+        profile: ChildProfile
+    ): Result<Unit> = when {
+        loginId.trim() in takenIds -> Result.failure(IllegalStateException("이미 사용 중인 아이디입니다."))
+        else -> Result.success(Unit)
     }
 
     override suspend fun logout() = Unit

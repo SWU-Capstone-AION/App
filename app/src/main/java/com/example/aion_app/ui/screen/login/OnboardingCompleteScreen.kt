@@ -22,6 +22,8 @@ import com.example.aion_app.ui.theme.TextPrimary
 @Composable
 fun OnboardingCompleteScreen(
     isSubmitting: Boolean = false,
+    // 교사앱 「새 계정 만들기」 완료 화면에서는 "등록이 완료되었습니다." 로 바꿔 쓴다
+    message: String = "아이와 함께 성장할 준비가\n완료되었습니다.",
     onConfirmClick: () -> Unit = {}
 ) {
     Column(
@@ -47,7 +49,7 @@ fun OnboardingCompleteScreen(
         // fillMaxWidth 를 줘야 textAlign 이 화면 전체 기준으로 적용된다.
         // (없으면 Text 폭이 가장 긴 줄에 맞춰져, 줄 사이만 가운데 정렬된다)
         Text(
-            "아이와 함께 성장할 준비가\n완료되었습니다.",
+            message,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary,

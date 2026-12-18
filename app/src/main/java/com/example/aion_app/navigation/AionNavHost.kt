@@ -91,6 +91,8 @@ import com.example.aion_app.ui.screen.home.todayText
 
 import com.example.aion_app.ui.screen.home.ChildLinkScreen
 import com.example.aion_app.ui.screen.home.ChildLinkViewModel
+import com.example.aion_app.ui.screen.home.ChildCreateScreen
+import com.example.aion_app.ui.screen.home.ChildCreateViewModel
 import com.example.aion_app.ui.screen.kids.ChildInviteViewModel
 
 import androidx.compose.runtime.LaunchedEffect
@@ -674,7 +676,7 @@ fun AionNavHost() {
                         navController.navigate(Route.CHILD_LINK)
                     },
                     onCreateChildAccountClick = {
-                        // TODO: 교사가 대신 가입시키는 흐름 (별도 작업)
+                        navController.navigate(Route.CHILD_CREATE)
                     },
                     onTabSelect = onTabSelect
                 )
@@ -705,10 +707,36 @@ fun AionNavHost() {
                         }
                     },
                     onCreateAccountClick = {
-                        // TODO: 교사가 대신 가입시키는 흐름 (별도 작업)
+                        navController.navigate(Route.CHILD_CREATE)
                     },
                     selectedTab = if (cameFromChildList) "mypage" else "home",
                     onTabSelect = onTabSelect
+                )
+            }
+
+            // ===== 아이 계정 대신 만들기 =====
+            // 홈 바텀시트 「새 계정 만들기」, 아이디로 찾기 화면의 안내 링크에서 들어온다.
+            // 완료 후 [확인]을 누르면 홈으로 돌아간다. 홈은 들어올 때 아동 목록을 다시 불러온다.
+            composable(Route.CHILD_CREATE) {
+                val childCreateViewModel: ChildCreateViewModel = viewModel()
+
+                ChildCreateScreen(
+                    isCreating = childCreateViewModel.isCreating,
+                    idError = childCreateViewModel.idError,
+                    passwordError = childCreateViewModel.passwordError,
+                    errorMessage = childCreateViewModel.errorMessage,
+                    onIdChange = { childCreateViewModel.clearIdError() },
+                    onPasswordChange = { childCreateViewModel.clearPasswordError() },
+                    onCreate = { profile, loginId, password, onDone ->
+                        childCreateViewModel.create(profile, loginId, password, onDone)
+                    },
+                    onExit = { navController.popBackStack() },
+                    onFinish = {
+                        // 홈이 뒤에 있으면 홈까지 돌아가고, 없으면(아동 목록 등에서 온 경우) 한 칸만 뒤로
+                        if (!navController.popBackStack(Route.HOME, inclusive = false)) {
+                            navController.popBackStack()
+                        }
+                    }
                 )
             }
 
