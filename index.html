@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>AION Photo Booth</title>
+<meta name="description" content="AION 졸업전시 온라인 포토부스">
+<meta name="theme-color" content="#FFFEF8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home">
+  <section class="intro">
+    <img class="symbol" src="assets/symbol.png" alt="">
+    <img class="wordmark" src="assets/wordmark.png" alt="AION">
+    <h1>Photo Booth</h1>
+    <p class="welcome">방문해 주셔서 감사합니다<br>소중한 추억을 사진으로 간직하세요</p>
+    <p class="guide">프레임을 고르고 촬영하기 버튼을 누르세요</p>
+    <button id="start" class="btn big" type="button">촬영하기</button>
+    <p class="note">촬영 후 다운로드 버튼을 눌러 앨범에 저장하고 공유하세요</p>
+    <p class="privacy">*모든 처리는 브라우저 안에서 이루어지며, 서버로 전송되지 않습니다.</p>
+  </section>
+  <section id="frames" class="frames" role="radiogroup" aria-label="프레임 선택"></section>
+</main>
+
+<div id="shoot" class="scrim" hidden>
+  <div class="card shoot" role="dialog" aria-modal="true" aria-label="사진 촬영">
+    <button class="close" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <div id="stage" class="stage">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="still" hidden></canvas>
+      <img id="stageFrame" class="stage-frame" alt="">
+      <div id="count" class="count" aria-live="assertive"></div>
+      <div id="flash" class="flash"></div>
+      <div id="notice" class="notice">
+        <img src="assets/ion.webp" alt="">
+        <p id="noticeText"></p>
+        <button id="retryCam" class="btn" type="button" hidden>다시 시도</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div id="strip" class="strip"></div>
+      <p class="nth"><b id="nth">1</b> 번째 / 총 4장</p>
+      <div class="bar"><i id="bar"></i></div>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <div class="row">
+        <button id="snap" class="btn" type="button">찰칵 !</button>
+        <button id="retake" class="btn" type="button">다시 찍기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="result" class="scrim" hidden>
+  <div class="card result" role="dialog" aria-modal="true" aria-label="완성된 네컷사진">
+    <button class="close" type="button" data-close aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+    <div class="photo"><img id="photo" alt="완성된 네컷사진"></div>
+    <div class="panel">
+      <h2>완성 · 네컷사진</h2>
+      <button id="save" class="btn big" type="button">앨범에 다운로드</button>
+      <button id="share" class="btn big" type="button">공유하기</button>
+      <button id="again" class="btn big" type="button">다시 찍기</button>
+      <p id="saved" class="hint" aria-live="polite"></p>
+      <p id="idle" class="idle"></p>
+    </div>
+  </div>
+</div>
+
+<div class="rotate"><img src="assets/ion.webp" alt=""><p>태블릿을 가로로 돌려주세요</p></div>
+
+<script src="app.js"></script>
+</body>
+</html>

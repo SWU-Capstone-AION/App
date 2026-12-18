@@ -1,0 +1,94 @@
+@font-face{font-family:Pretendard;src:url(assets/pretendard.woff2) format("woff2");font-weight:45 920;font-display:swap}
+
+:root{
+  --blue:#6495ED; --blue-press:#4C7FDB; --navy:#2F3E9E; --cream:#FFFEF8; --ink:#111; --sub:#5A5A5A;
+  font-size:calc(min(100vw / 1280, 100vh / 720) * 16);
+  font-size:calc(min(100vw / 1280, 100dvh / 720) * 16);
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:Pretendard,"Noto Sans KR",sans-serif;color:var(--ink);background:var(--cream);word-break:keep-all;
+  user-select:none;-webkit-user-select:none;touch-action:manipulation}
+img{display:block;-webkit-touch-callout:none;-webkit-user-drag:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:.25rem solid var(--navy);outline-offset:.2rem}
+
+.btn{background:var(--blue);color:#fff;font-weight:700;font-size:1.6rem;border-radius:1.5rem;height:4.2rem;padding:0 1.8rem;
+  transition:background .12s,transform .12s,opacity .2s}
+.btn.big{font-size:1.75rem;height:4.6rem}
+.btn:active{background:var(--blue-press);transform:scale(.98)}
+.btn:disabled{opacity:.38;transform:none}
+
+/* 첫 화면 */
+#home{height:100%;display:flex;align-items:center;justify-content:center;gap:3.2rem;
+  background:radial-gradient(60% 75% at -8% 45%,#FFF4DC 0,transparent 100%),radial-gradient(55% 85% at 108% 75%,#EDF1F8 0,transparent 100%),var(--cream)}
+.intro{width:26.5rem;display:flex;flex-direction:column;align-items:center;text-align:center}
+.symbol{width:9.4rem}
+.wordmark{width:5.6rem;margin-top:1.1rem}
+h1{color:var(--blue);font-weight:500;font-size:3.5rem;line-height:1.1;margin-top:1.3rem}
+.welcome{font-size:1.5rem;font-weight:500;line-height:1.45;margin-top:1.3rem}
+.guide{font-size:1.3rem;font-weight:500;margin:2.3rem 0 1rem}
+#start{width:100%}
+.note{font-size:1rem;margin-top:1.3rem}
+.privacy{font-size:.85rem;color:var(--sub);margin-top:.7rem}
+
+.frames{display:flex;gap:1.5rem}
+.frame{position:relative;padding:0;width:14.2rem;aspect-ratio:2/3;border-radius:.35rem;transition:transform .18s}
+.frame img{width:100%;height:100%;border-radius:.35rem;box-shadow:0 0 0 1px #0000002e,0 .5rem 1.4rem #28406a1f}
+.frame[aria-checked=true]{transform:translateY(-.7rem)}
+.frame[aria-checked=true] img{box-shadow:0 0 0 .32rem var(--blue),0 1rem 2rem #28406a3d}
+.frame .tick{position:absolute;left:50%;top:-1.35rem;width:2.7rem;height:2.7rem;margin-left:-1.35rem;border-radius:50%;background:var(--blue);
+  border:.2rem solid var(--cream);display:none}
+.frame[aria-checked=true] .tick{display:block}
+.tick svg,.close svg{width:100%;height:100%;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+
+/* 팝업 공통 */
+.scrim{position:fixed;inset:0;background:#2E2B38;display:flex;align-items:center;justify-content:center}
+.card{position:relative;background:var(--cream);border-radius:2rem;display:flex;align-items:center}
+.close{position:absolute;right:1.2rem;top:1.2rem;width:3.4rem;height:3.4rem;padding:.9rem;z-index:5}
+.close svg{stroke:#555}
+
+/* 촬영 */
+.shoot{height:42.6rem;padding:1.6rem 3.4rem 1.6rem 1.6rem;gap:3.4rem}
+.stage{position:relative;height:39.4rem;overflow:hidden;border-radius:1.2rem;background:#dfe7f4;flex:none}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stage video{transform:scaleX(-1)}
+.stage-frame{position:absolute;max-width:none;height:auto;pointer-events:none}
+.count{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15rem;line-height:1;text-shadow:0 .2rem 2rem #14214a99;pointer-events:none}
+.count.pop{animation:pop .9s ease-out}
+@keyframes pop{0%{transform:scale(1.35);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:scale(.92);opacity:.85}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:flash .45s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+.notice{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;padding:2rem;text-align:center;background:#EAF1FD;font-size:1.25rem;font-weight:500;line-height:1.5;white-space:pre-line}
+.notice.on{display:flex}
+.notice img{width:9rem}
+.shoot .panel{width:25rem;display:flex;flex-direction:column;align-items:center}
+.strip{position:relative;width:15.2rem;aspect-ratio:2/3;box-shadow:0 0 0 1px #00000024,0 .5rem 1.4rem #28406a24;border-radius:.25rem;overflow:hidden;background:#fff}
+.strip canvas,.strip .slot{position:absolute;background:#E3E3E3}
+.strip .slot{display:grid;place-items:center;color:#8d8d8d;font-weight:600;font-size:1.5rem}
+.strip .slot.now{background:#D3E1FB;color:var(--blue)}
+.strip img{position:absolute;inset:0;width:100%;height:100%}
+.nth{margin-top:1.3rem;font-size:1.15rem;color:var(--sub)}
+.nth b{color:var(--navy);font-size:1.5rem}
+.bar{width:100%;height:.45rem;border-radius:1rem;background:#ECEBE5;margin:.7rem 0 1rem;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:1rem;background:var(--blue);transition:width .3s}
+.hint{font-size:1.15rem;font-weight:500;line-height:1.5;min-height:1.75rem;text-align:center;white-space:pre-line}
+.row{display:flex;gap:1.2rem;width:100%;margin-top:1.1rem}
+.row .btn{flex:1;padding:0}
+
+/* 완성 */
+.result{height:42.6rem;padding:1.8rem 4.4rem 1.8rem 2.4rem;gap:4rem}
+.photo{height:39rem;aspect-ratio:2/3;border-radius:.4rem;box-shadow:0 .6rem 2rem #28406a33,0 0 0 1px #0000001c;overflow:hidden;background:#eee;flex:none}
+.photo img{width:100%;height:100%}
+.result .panel{width:25rem;display:flex;flex-direction:column;align-items:center;gap:1.1rem}
+.result .btn{width:100%}
+h2{color:var(--navy);font-size:1.75rem;font-weight:600;margin-bottom:1.1rem}
+.result .hint{min-height:3.5rem;margin-top:.5rem}
+.idle{font-size:1rem;color:var(--sub);min-height:1.5rem}
+
+.rotate{position:fixed;inset:0;z-index:20;background:var(--cream);display:none;flex-direction:column;align-items:center;justify-content:center;gap:2rem;font-size:22px;font-weight:600}
+.rotate img{width:160px}
+@media (orientation:portrait){.rotate{display:flex}}
+@media (prefers-reduced-motion:reduce){.count.pop{animation:none}.frame,.btn,.bar i{transition:none}}
