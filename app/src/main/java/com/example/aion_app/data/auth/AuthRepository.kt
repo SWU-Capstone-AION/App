@@ -25,13 +25,18 @@ interface AuthRepository {
     /** 현재 로그인한 사용자 정보를 읽는다. */
     suspend fun getCurrentUser(): Result<UserInfo>
 
-    /** 이름·성별·생년월일 수정 */
+    /**
+     * 이름·성별·생년월일 수정.
+     * sensoryTraits·behaviors 는 아동 계정만 넘긴다. null 이면 그 항목은 건드리지 않는다.
+     */
     suspend fun updateProfile(
         name: String,
         gender: String?,
         birthYear: Int?,
         birthMonth: Int?,
-        birthDay: Int?
+        birthDay: Int?,
+        sensoryTraits: List<String>? = null,
+        behaviors: List<String>? = null
     ): Result<Unit>
 
     // ===== 담당 아동 연결 =====
@@ -158,7 +163,9 @@ class FakeAuthRepository : AuthRepository {
         gender: String?,
         birthYear: Int?,
         birthMonth: Int?,
-        birthDay: Int?
+        birthDay: Int?,
+        sensoryTraits: List<String>?,
+        behaviors: List<String>?
     ): Result<Unit> {
         delay(500)
         return Result.success(Unit)

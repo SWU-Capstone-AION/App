@@ -299,21 +299,26 @@ class FirebaseAuthRepository(
         gender: String?,
         birthYear: Int?,
         birthMonth: Int?,
-        birthDay: Int?
+        birthDay: Int?,
+        sensoryTraits: List<String>?,
+        behaviors: List<String>?
     ): Result<Unit> = runCatching {
         val uid = auth.currentUser?.uid
             ?: throw IllegalStateException("로그인이 필요합니다.")
         if (name.isBlank()) throw IllegalArgumentException("이름을 입력해 주세요.")
 
-        db.collection("users").document(uid).update(
-            mapOf(
-                "name" to name.trim(),
-                "gender" to gender,
-                "birthYear" to birthYear,
-                "birthMonth" to birthMonth,
-                "birthDay" to birthDay,
-            )
-        ).await()
+        val fields = mutableMapOf<String, Any?>(
+            "name" to name.trim(),
+            "gender" to gender,
+            "birthYear" to birthYear,
+            "birthMonth" to birthMonth,
+            "birthDay" to birthDay,
+        )
+        // 아동 계정만 넘어온다. (교사 계정에는 이 항목이 없다)
+        if (sensoryTraits != null) fields["sensoryTraits"] = sensoryTraits
+        if (behaviors != null) fields["behaviors"] = behaviors
+
+        db.collection("users").document(uid).update(fields).await()
 
         Unit
     }

@@ -82,6 +82,9 @@ class MyInfoViewModel(
                 birthYear = year,
                 birthMonth = month,
                 birthDay = day,
+                // 감각특성·상동행동은 아동 계정만 저장한다
+                sensoryTraits = newInfo.sensitiveStimuli.takeIf { myInfo.role == UserRole.CHILD },
+                behaviors = newInfo.behaviorTraits.takeIf { myInfo.role == UserRole.CHILD },
             ).onFailure { error ->
                 errorMessage = error.message ?: "저장에 실패했습니다."
             }
