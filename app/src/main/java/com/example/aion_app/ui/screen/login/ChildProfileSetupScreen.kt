@@ -1,6 +1,7 @@
 package com.example.aion_app.ui.screen.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -262,8 +263,12 @@ private fun SelectablePill(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(26.dp))
-            // 선택 상태 = Blue Light:hover (#E8EFFC) — 교사용/아동용 토글과 동일한 토큰
+            // 선택 상태 = Blue Light:hover (#E8EFFC) 배경 + Normal (#6495ED) 테두리 — 로그인 교사용/아동용 토글과 동일
             .background(if (isSelected) LightHover else GreyLightHover)
+            .then(
+                if (isSelected) Modifier.border(1.dp, Normal, RoundedCornerShape(26.dp))
+                else Modifier
+            )
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
