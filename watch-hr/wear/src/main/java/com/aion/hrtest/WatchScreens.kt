@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +86,15 @@ fun AionWatchApp(
     /** 같은 Wi-Fi에서 찾은 태블릿 이름들 */
     found: List<String> = emptyList(),
     onChooseTarget: (String?) -> Unit = {},
+    /** 태블릿이 알려 준 개인 기준선 단계 */
+    stage: BaselineStage? = null,
+    /** 화면이 꺼진 저전력 상태. 검은 바탕에 회색 글씨만 (번인·배터리) */
+    ambient: Boolean = false,
 ) {
+    if (ambient) {
+        AmbientScreen(screen, bpm)
+        return
+    }
     var choosing by remember { mutableStateOf(false) }
     Box(
         Modifier.fillMaxSize().background(Bg).padding(horizontal = 18.dp),
@@ -97,7 +106,7 @@ fun AionWatchApp(
         }
         when (screen) {
             WatchScreen.IDLE -> IdleScreen(target, onStart, onPickTarget = { choosing = true })
-            WatchScreen.MEASURING -> MeasuringScreen(bpm, onStop)
+            WatchScreen.MEASURING -> MeasuringScreen(bpm, onStop, stage)
             WatchScreen.DISCONNECTED -> DisconnectedScreen(onReconnect)
             WatchScreen.NOT_WORN -> NotWornScreen(onRetry)
         }
@@ -172,11 +181,28 @@ private fun TargetItem(text: String, selected: Boolean, onClick: () -> Unit) {
 
 /** 평소 상태. 숫자는 워치가 잰 값 그대로이고, 기준선·위험도 계산은 태블릿이 한다 */
 @Composable
-private fun MeasuringScreen(bpm: Int, onStop: () -> Unit) {
+private fun MeasuringScreen(bpm: Int, onStop: () -> Unit, stage: BaselineStage? = null) {
+    // 30초 넘게 새 응답이 없으면 단계 표시를 내린다
+    val live = stage?.takeIf { System.currentTimeMillis() - it.at < 30_000 }
+    val collecting = live?.phase == "COLLECTING"
+    val ready = live?.phase == "READY"
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Brand()
         Spacer(Modifier.height(4.dp))
         // 둥근 화면 위·아래에 글자와 버튼이 걸리지 않게 원 크기를 줄여 둔다
+        // 원 둘레 고리 = 개인 기준선 진행. 모으는 중이면 채워지는 파란 고리, 준비되면 초록 고리
+        Box(Modifier.size(98.dp), contentAlignment = Alignment.Center) {
+            if (collecting || ready) {
+                Canvas(Modifier.size(98.dp)) {
+                    val w = 3.dp.toPx()
+                    val inset = w / 2
+                    val arcSize = Size(size.width - w, size.height - w)
+                    drawArc(Outline, -90f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(w))
+                    val sweep = if (ready) 360f else 360f * (live?.progress ?: 0f)
+                    drawArc(if (ready) Ok else if (live?.paused == true) Warn else Accent, -90f, sweep, false, Offset(inset, inset), arcSize,
+                        style = Stroke(w, cap = StrokeCap.Round))
+                }
+            }
         Box(
             Modifier.size(90.dp).clip(CircleShape).background(SurfaceTone),
             contentAlignment = Alignment.Center
@@ -194,6 +220,7 @@ private fun MeasuringScreen(bpm: Int, onStop: () -> Unit) {
                 Text("bpm", color = SubText, fontSize = 9.sp)
             }
         }
+        }
         Spacer(Modifier.height(6.dp))
         // 태블릿 연결 상태 칩
         Row(
@@ -203,10 +230,42 @@ private fun MeasuringScreen(bpm: Int, onStop: () -> Unit) {
         ) {
             Box(Modifier.size(5.dp).clip(CircleShape).background(Ok))
             Spacer(Modifier.width(5.dp))
-            Text("연결됨", color = SubText, fontSize = 9.sp)
+            Text(
+                when {
+                    collecting && live?.paused == true -> "움직임 감지 · 잠시 멈춤"
+                    collecting -> "평소 심박 재는 중" + (live?.remainSec?.let { " · %d:%02d".format(it / 60, it % 60) } ?: "")
+                    ready -> "평소 ${live?.m?.toInt()} bpm 기준"
+                    else -> "연결됨"
+                },
+                color = SubText, fontSize = 9.sp, maxLines = 1,
+            )
         }
         Spacer(Modifier.height(6.dp))
         PillButton("중지", filled = false, onClick = onStop, height = 34)
+    }
+}
+
+/** 화면이 꺼진 동안(앰비언트): 검은 바탕, 회색 글씨, 버튼 없음. 측정은 서비스에서 그대로 이어진다 */
+@Composable
+private fun AmbientScreen(screen: WatchScreen, bpm: Int) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("A I O N", color = Color.Gray, fontSize = 8.sp, letterSpacing = 1.sp)
+            Spacer(Modifier.height(4.dp))
+            if (screen == WatchScreen.IDLE) {
+                Text("대기", color = Color.Gray, fontSize = 14.sp)
+            } else {
+                Text(if (bpm > 0) "$bpm" else "--", color = Color.LightGray, fontSize = 34.sp, fontWeight = FontWeight.Light)
+                Text(
+                    when (screen) {
+                        WatchScreen.DISCONNECTED -> "연결 끊김"
+                        WatchScreen.NOT_WORN -> "착용 확인"
+                        else -> "측정 중"
+                    },
+                    color = Color.Gray, fontSize = 9.sp,
+                )
+            }
+        }
     }
 }
 
