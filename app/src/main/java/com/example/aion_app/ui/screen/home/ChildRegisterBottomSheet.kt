@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import com.example.aion_app.ui.theme.LightHover
 import com.example.aion_app.ui.theme.Normal
 import com.example.aion_app.ui.theme.TextPrimary
 import com.example.aion_app.ui.theme.White
+import kotlinx.coroutines.launch
 
 // ============================================
 // 아동 등록하기 바텀시트
@@ -44,6 +46,16 @@ fun ChildRegisterBottomSheet(
     onCreateAccountClick: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+
+    // 시트를 먼저 내리고(애니메이션 끝까지) 다음 화면으로 넘어간다.
+    // 시트를 내리지 않은 채 바로 화면을 바꾸면, 사라지는 시트 창이 터치·키보드 입력을 붙잡고 있어서
+    // 다음 화면에서 입력칸을 눌러도 키보드가 안 뜨고 '응답하지 않음'이 날 수 있다.
+    fun closeThen(action: () -> Unit) {
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) action()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -75,7 +87,7 @@ fun ChildRegisterBottomSheet(
                 icon = Icons.Default.Search,
                 title = "아이디로 찾기",
                 description = "아동이 쓰고 있는 아이디를 검색해서 연결해요.",
-                onClick = onSearchByIdClick
+                onClick = { closeThen(onSearchByIdClick) }
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -84,7 +96,7 @@ fun ChildRegisterBottomSheet(
                 icon = Icons.Default.PersonAdd,
                 title = "새 계정 만들기",
                 description = "선생님이 대신 가입해줄 수 있어요.",
-                onClick = onCreateAccountClick
+                onClick = { closeThen(onCreateAccountClick) }
             )
         }
     }
