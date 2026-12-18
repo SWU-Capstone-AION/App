@@ -13,3 +13,15 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Firebase
+*-firebase-adminsdk-*.json
+firebase/functions/node_modules/
+firebase/.firebase/
+
+# 릴리즈 빌드 산출물 / 서명 키
+/app/release/
+*.jks
+
+# 릴리즈 빌드 산출물 / 서명 키
+/app/release/
+*.jks
