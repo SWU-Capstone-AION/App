@@ -111,9 +111,6 @@ class WeedGameEngine(
         var pos = Vec2(0f, 0f)
         var grabFrames = 0
 
-        /** 이번 프레임에 실제로 쓰인 반경(픽셀)과 화면이 허용하는 최대 반경 */
-        var drawRadius = 0f
-        var limitRadius = Float.MAX_VALUE
 
         /** 잡은 순간의 손 높이. 여기서 얼마나 올렸는지로 뽑기를 판단한다 */
         var grabHandY = 0f
@@ -155,9 +152,21 @@ class WeedGameEngine(
 
     private val weeds = mutableListOf<WeedItem>()
 
+    /** 화면에 다 들어가고 겹치지 않도록 줄인 잡초 크기 배율 (1 = 원래 크기) */
+    private var weedScale = 1f
+    private var layoutKey: Triple<Float, Float, Float>? = null
+
     // 어깨 기준점은 랜드마크 노이즈 때문에 그대로 쓰면 잡초가 떨린다. EMA로 완충.
     private var anchorCenter: Vec2? = null
     private var anchorS = 0f
+
+    /**
+     * 기준점 고정 여부.
+     * 게임 시작 직후 몇 프레임 동안만 어깨를 따라가며 자리를 잡고, 그 뒤로는 기준점을 얼린다.
+     * 그래서 잡초는 처음 놓인 화면 위치에 그대로 박혀 있고, 아이가 몸을 움직여도 따라오지 않는다.
+     */
+    private var anchorLocked = false
+    private var anchorFrames = 0
 
     private val leftGrip = GripFilter()
     private val rightGrip = GripFilter()
@@ -170,8 +179,12 @@ class WeedGameEngine(
 
     fun reset() {
         weeds.clear()
+        weedScale = 1f
+        layoutKey = null
         anchorCenter = null
         anchorS = 0f
+        anchorLocked = false
+        anchorFrames = 0
         leftGrip.reset()
         rightGrip.reset()
         pulledCount = 0
@@ -201,13 +214,20 @@ class WeedGameEngine(
             return snapshot(poseVisible = false)
         }
 
-        updateAnchor(ls, rs)
+        // 기준점이 고정되기 전까지만 어깨를 따라간다. 고정된 뒤에는 잡초가 움직이지 않는다.
+        if (!anchorLocked) {
+            updateAnchor(ls, rs)
+            if (anchorS > 1f) anchorFrames++
+            if (anchorFrames >= ANCHOR_LOCK_FRAMES) anchorLocked = true
+        }
         val center = anchorCenter ?: return snapshot(poseVisible = false)
         val s = anchorS
         if (s <= 1f) return snapshot(poseVisible = false)
+        // 자리 잡는 동안에는 잡초를 아직 꺼내지 않는다. 나타나는 순간부터 제자리에 고정된다.
+        if (!anchorLocked) return snapshot(poseVisible = true)
 
         spawnIfNeeded()
-        projectWeeds(center, s, pose.viewWidth, pose.viewHeight, pose.topInset)
+        layoutIfNeeded(center, s, pose.viewWidth, pose.viewHeight, pose.topInset)
 
         val hands = listOfNotNull(
             track(HandSide.LEFT, pose.leftHand, leftGrip),
@@ -271,102 +291,105 @@ class WeedGameEngine(
     }
 
     /**
-     * 잡초는 화면 절대 좌표가 아니라 몸 기준 (각도, S 배수)로 저장된다.
-     * 매 프레임 현재 어깨 위치로 다시 투영하므로, 아이가 다가오거나 멀어져도
-     * 항상 팔이 닿는 범위에 놓인다.
+     * 잡초 위치를 한 번 정해 화면에 고정한다. (화면 크기가 바뀔 때만 다시 정한다)
      *
-     * 다만 몸 기준 반경만 쓰면 아이가 카메라에 가까이 앉았을 때(=S 가 커질 때)
-     * 잡초가 화면 밖으로 밀려나 "몸을 움직여야 보이는" 잡초가 생긴다.
-     * 그래서 각도는 그대로 두고 반경만 화면 안쪽으로 줄인다. 각도가 유지되므로
-     * 잡초가 한쪽에 뭉치지 않고, 아이는 자리에서 움직이지 않고도 전부 볼 수 있다.
+     * 규칙
+     *   1) 몸 기준 (각도, S 배수)로 처음 자리를 잡는다 — 팔이 닿는 곳, 얼굴은 피해서
+     *   2) 화면 안쪽 사각형(제목 아래, 잎이 잘리지 않는 여백) 안으로 넣는다
+     *   3) 서로 [minSeparationInS] 보다 가까우면 밀어 떼어 놓는다 (화면 밖으로는 안 나감)
+     *   4) 그래도 겹치면 잡초를 전부 조금씩 작게 만들어 다시 배치한다
+     * 그래서 잡초는 항상 화면에 전부 보이고, 서로 겹치지 않는다.
      */
-    private fun projectWeeds(
+    private fun layoutIfNeeded(
         center: Vec2,
         s: Float,
         viewWidth: Float,
         viewHeight: Float,
         topInset: Float,
     ) {
-        val halfWidth = hitHalfWidthInS * s
-        val height = weedHeightInS * s
-        // 화면이 좁아도 이보다 가까이 당기지는 않는다. 몸 위로 잡초가 쌓이는 것을 막는다.
-        val floorRadius = minRadiusInS * 0.6f * s
+        val key = Triple(viewWidth, viewHeight, topInset)
+        if (key == layoutKey) return
+        layoutKey = key
 
-        weeds.forEach { w ->
-            val dx = cos(w.angleRad)
-            val dy = sin(w.angleRad)
-            val desired = w.radiusInS * s
-            val limit =
-                maxRadiusOnScreen(center, dx, dy, viewWidth, viewHeight, halfWidth, height, topInset)
-            w.limitRadius = if (limit < 0f) Float.MAX_VALUE else max(limit, floorRadius)
-            w.drawRadius = min(desired, w.limitRadius)
-            w.pos = Vec2(center.x + dx * w.drawRadius, center.y + dy * w.drawRadius)
-        }
-
-        separate(center, s)
-    }
-
-    /**
-     * 화면 제한에 걸려 서로 당겨 들어온 잡초를 떼어 놓는다.
-     * 각도는 그대로 두고 바깥쪽 잡초를 조금 더 바깥으로 밀기 때문에 배치가 흐트러지지 않는다.
-     */
-    private fun separate(center: Vec2, s: Float) {
-        val minGap = minSeparationInS * s
-        if (minGap <= 0f || weeds.size < 2) return
-
-        repeat(SEPARATION_PASSES) {
-            for (i in weeds.indices) {
-                for (j in i + 1 until weeds.size) {
-                    val a = weeds[i]
-                    val b = weeds[j]
-                    val gap = kotlin.math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)
-                    if (gap >= minGap) continue
-
-                    val outer = if (a.drawRadius >= b.drawRadius) a else b
-                    val pushed = min(outer.limitRadius, outer.drawRadius + (minGap - gap) * 0.5f)
-                    if (pushed <= outer.drawRadius) continue
-
-                    outer.drawRadius = pushed
-                    outer.pos = Vec2(
-                        center.x + cos(outer.angleRad) * pushed,
-                        center.y + sin(outer.angleRad) * pushed,
-                    )
-                }
+        var scale = 1f
+        repeat(MAX_SHRINK_STEPS) {
+            if (tryLayout(center, s, scale, viewWidth, viewHeight, topInset)) {
+                weedScale = scale
+                return
             }
+            scale *= SHRINK_FACTOR
         }
+        // 끝까지 못 풀면 가장 작은 크기로 둔 배치를 그대로 쓴다. 화면 밖으로는 나가지 않는다.
+        weedScale = scale / SHRINK_FACTOR
     }
 
-    /**
-     * 중심에서 (dx, dy) 방향으로 나갈 수 있는 최대 반경(픽셀).
-     * 잡초는 밑동에서 위로 자라므로 위쪽 여백을 잎 높이만큼 더 준다.
-     * [topInset] 아래에만 놓아 제목 문구와 겹치지 않게 한다.
-     * 화면 크기를 모르면(-1) 호출부에서 제한을 걸지 않는다.
-     */
-    private fun maxRadiusOnScreen(
+    /** [scale] 크기로 배치해 본다. 모두 화면 안에 겹치지 않게 놓이면 true */
+    private fun tryLayout(
         center: Vec2,
-        dx: Float,
-        dy: Float,
+        s: Float,
+        scale: Float,
         viewWidth: Float,
         viewHeight: Float,
-        halfWidth: Float,
-        height: Float,
         topInset: Float,
-    ): Float {
-        if (viewWidth <= 0f || viewHeight <= 0f) return -1f
+    ): Boolean {
+        val height = weedHeightInS * s * scale
+        val halfWidth = hitHalfWidthInS * s * scale
+        val minGap = minSeparationInS * s * scale
 
+        // 화면 크기를 모르면 제한 없이 몸 기준 자리에 둔다.
+        val bounded = viewWidth > 0f && viewHeight > 0f
         val minX = halfWidth
         val maxX = viewWidth - halfWidth
         val minY = max(height * 1.15f, topInset + height * 1.05f)
         val maxY = viewHeight - height * 0.4f
-        if (minX >= maxX || minY >= maxY) return -1f
+        if (bounded && (minX >= maxX || minY >= maxY)) return false
 
-        var t = Float.MAX_VALUE
-        if (dx > EPSILON) t = min(t, (maxX - center.x) / dx)
-        else if (dx < -EPSILON) t = min(t, (minX - center.x) / dx)
-        if (dy > EPSILON) t = min(t, (maxY - center.y) / dy)
-        else if (dy < -EPSILON) t = min(t, (minY - center.y) / dy)
+        fun clamp(p: Vec2): Vec2 =
+            if (!bounded) p else Vec2(p.x.coerceIn(minX, maxX), p.y.coerceIn(minY, maxY))
 
-        return if (t == Float.MAX_VALUE) -1f else max(0f, t)
+        weeds.forEach { w ->
+            val r = w.radiusInS * s
+            w.pos = clamp(Vec2(center.x + cos(w.angleRad) * r, center.y + sin(w.angleRad) * r))
+        }
+
+        repeat(SEPARATION_PASSES) {
+            var moved = false
+            for (i in weeds.indices) {
+                for (j in i + 1 until weeds.size) {
+                    val a = weeds[i]
+                    val b = weeds[j]
+                    var dx = b.pos.x - a.pos.x
+                    var dy = b.pos.y - a.pos.y
+                    var gap = kotlin.math.hypot(dx, dy)
+                    if (gap >= minGap) continue
+                    if (gap < EPSILON) {
+                        // 완전히 포개졌으면 각도 차이 방향으로 민다
+                        dx = cos(b.angleRad) - cos(a.angleRad)
+                        dy = sin(b.angleRad) - sin(a.angleRad)
+                        gap = kotlin.math.hypot(dx, dy).coerceAtLeast(EPSILON)
+                        if (gap <= EPSILON) { dx = 1f; gap = 1f }
+                        dx /= gap; dy /= gap
+                    } else {
+                        dx /= gap; dy /= gap
+                    }
+                    val push = (minGap - gap) * 0.5f + 0.5f
+                    a.pos = clamp(Vec2(a.pos.x - dx * push, a.pos.y - dy * push))
+                    b.pos = clamp(Vec2(b.pos.x + dx * push, b.pos.y + dy * push))
+                    moved = true
+                }
+            }
+            if (!moved) return true
+        }
+        return noOverlap(minGap)
+    }
+
+    private fun noOverlap(minGap: Float): Boolean {
+        for (i in weeds.indices) for (j in i + 1 until weeds.size) {
+            val a = weeds[i].pos
+            val b = weeds[j].pos
+            if (kotlin.math.hypot(a.x - b.x, a.y - b.y) < minGap * 0.98f) return false
+        }
+        return true
     }
 
     /**
@@ -472,8 +495,8 @@ class WeedGameEngine(
     }
 
     private fun inHitbox(w: WeedItem, hand: Vec2, s: Float): Boolean {
-        val halfWidth = hitHalfWidthInS * s
-        val height = weedHeightInS * s
+        val halfWidth = hitHalfWidthInS * s * weedScale
+        val height = weedHeightInS * s * weedScale
         return abs(hand.x - w.pos.x) <= halfWidth &&
             hand.y >= w.pos.y - height &&
             hand.y <= w.pos.y + height * 0.3f
@@ -493,7 +516,7 @@ class WeedGameEngine(
             else -> Nudge.NONE
         }
         val heldSide = weeds.firstOrNull { it.state == WeedState.GRABBED }?.holderSide
-        val weedHeight = weedHeightInS * anchorS
+        val weedHeight = weedHeightInS * anchorS * weedScale
 
         return GameSnapshot(
             weeds = weeds.mapNotNull { it.toView(weedHeight) },
@@ -544,6 +567,9 @@ class WeedGameEngine(
 
     private companion object {
         const val SMOOTHING = 0.25f
+
+        /** 어깨를 따라가며 자리 잡는 프레임 수. 이후 기준점을 고정한다 (약 0.5초) */
+        const val ANCHOR_LOCK_FRAMES = 15
         const val EPSILON = 1e-4f
 
         /** 쥔 정도 완충. 낮출수록 둔해지고 높일수록 민감해진다 */
@@ -553,7 +579,11 @@ class WeedGameEngine(
         const val SECTOR_JITTER = 0.6f
 
         /** 겹침을 푸는 반복 횟수 */
-        const val SEPARATION_PASSES = 3
+        const val SEPARATION_PASSES = 40
+
+        /** 겹침이 안 풀리면 잡초를 이 비율로 줄여 다시 배치한다. 최대 횟수까지 (0.88^8 ≈ 0.36배) */
+        const val SHRINK_FACTOR = 0.88f
+        const val MAX_SHRINK_STEPS = 8
 
         /** 뽑힌 잡초가 떠오르며 사라지는 시간(ms) */
         const val PULL_FADE_MS = 350L

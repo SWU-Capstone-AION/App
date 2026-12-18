@@ -7,6 +7,8 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,12 +16,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.URL
+import org.json.JSONObject
 
 private const val TAG = "AionHr"
 
 /** 태블릿 AION 앱이 같은 Wi-Fi에 알리는 서비스 이름 (AION 앱 WifiHrReceiver와 같아야 한다) */
 private const val SERVICE_TYPE = "_aionhr._tcp."
+
+/** 찾기를 새로 시작하는 최소 간격. mDNS 응답이 느린 망에서도 찾을 시간을 준다 */
+private const val RESTART_MIN_INTERVAL_MS = 30_000L
 
 /** "휴대폰(블루투스)"로 보낼 때 저장하는 값 */
 private const val PHONE = ""
@@ -34,6 +42,26 @@ private const val PHONE = ""
  * 아무 태블릿도 고르지 않으면 지금처럼 페어링된 휴대폰으로(블루투스 Data Layer) 보낸다.
  * 화면과 측정 서비스가 같이 쓰므로 사용 횟수를 세어 마지막 사용자가 놓을 때 Wi-Fi 요청을 푼다.
  */
+/** 태블릿이 계산한 개인 기준선 단계 (태블릿 BaselineStage.kt 와 같은 값) */
+data class BaselineStage(
+    /** WAITING_WATCH / COLLECTING / READY / DISCONNECTED */
+    val phase: String,
+    /** 0~1 */
+    val progress: Float,
+    /** 판단 시작까지 남은 대략 시간(초). 모으는 중일 때만 */
+    val remainSec: Int?,
+    /** 평소 심박. 모으는 중이면 지금까지 모은 값의 중간값 */
+    val m: Double?,
+    /** 평소 흔들림 (bpm) */
+    val s: Double?,
+    /** 지금 심박 위험도 0~1. 기준선 준비 전·끊김이면 null */
+    val risk: Double?,
+    /** 상동행동 감지로 기준선 모으기가 잠시 멈춤 */
+    val paused: Boolean,
+    /** 워치가 받은 시각 */
+    val at: Long,
+)
+
 object TabletLink {
 
     private lateinit var app: Context
@@ -48,7 +76,10 @@ object TabletLink {
     private var discovery: NsdManager.DiscoveryListener? = null
 
     /** 연속 전송 실패 수. 태블릿 앱이 다시 켜지면 주소가 바뀔 수 있어 몇 번 실패하면 다시 찾는다 */
-    private var failures = 0
+    @Volatile private var failures = 0
+
+    /** 마지막으로 찾기를 새로 시작한 시각 (elapsedRealtime). 너무 자주 리셋하지 않도록 */
+    @Volatile private var lastRestartAt = 0L
 
     /** 찾은 태블릿: 이름 → 주소 */
     private val resolved = mutableMapOf<String, Pair<String, Int>>()
@@ -57,6 +88,24 @@ object TabletLink {
 
     private val _found = MutableStateFlow<List<String>>(emptyList())
     val found: StateFlow<List<String>> = _found.asStateFlow()
+
+    /** 태블릿이 알려 준 개인 기준선 단계. 휴대폰(블루투스)으로 보내거나 아직 응답이 없으면 null */
+    private val _stage = MutableStateFlow<BaselineStage?>(null)
+    val stage: StateFlow<BaselineStage?> = _stage.asStateFlow()
+
+    private fun parseStage(json: String): BaselineStage? = runCatching {
+        val o = JSONObject(json)
+        BaselineStage(
+            phase = o.getString("phase"),
+            progress = o.optDouble("progress", 0.0).toFloat(),
+            remainSec = if (o.has("remainSec")) o.getInt("remainSec") else null,
+            m = if (o.has("m")) o.getDouble("m") else null,
+            s = if (o.has("s")) o.getDouble("s") else null,
+            risk = if (o.has("risk")) o.getDouble("risk") else null,
+            paused = o.optBoolean("paused", false),
+            at = System.currentTimeMillis(),
+        )
+    }.getOrNull()
 
     /** 고른 태블릿 이름. null 이면 휴대폰(블루투스) */
     private val _chosen = MutableStateFlow<String?>(null)
@@ -97,15 +146,15 @@ object TabletLink {
         val target = synchronized(this) { resolved[name] } ?: lastKnown(name)
         val network = wifi
         if (target == null || network == null) {
-            // 태블릿을 아직 못 찾았거나(앱 재시작 등) Wi-Fi가 없을 때도 실패로 세어, 15초마다 다시 찾게 한다
-            if (++failures % 3 == 0) refresh()
+            // 태블릿을 아직 못 찾았거나(앱 재시작 등) Wi-Fi가 없을 때도 실패로 센다
+            onSendFailed()
             return false
         }
         val (host, port) = target
         val body = """{"node":"$node","bpm":${sample.bpm},"at":${sample.at}}""".toByteArray()
         return withContext(Dispatchers.IO) {
             runCatching {
-                val conn = network.openConnection(URL("http://$host:$port/aion/hr")) as HttpURLConnection
+                val conn = network.openConnection(URL("http://${urlHost(host)}:$port/aion/hr")) as HttpURLConnection
                 conn.requestMethod = "POST"
                 conn.connectTimeout = 3_000
                 conn.readTimeout = 3_000
@@ -113,17 +162,29 @@ object TabletLink {
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.outputStream.use { it.write(body) }
                 val ok = conn.responseCode == 200
+                // 태블릿이 응답에 개인 기준선 단계를 실어 보낸다 (예전 태블릿 앱은 빈 응답 → 무시)
+                if (ok) runCatching { conn.inputStream.bufferedReader().use { it.readText() } }
+                    .getOrNull()?.takeIf { it.isNotBlank() }?.let { parseStage(it) }?.let { _stage.value = it }
                 conn.disconnect()
                 ok
             }.getOrElse {
                 Log.w(TAG, "Wi-Fi 전송 실패 ($name): ${it.message}")
                 false
-            }.also { ok ->
-                if (ok) failures = 0
-                // 대기열은 5초마다 다시 보내 보므로, 3번(약 15초) 연속 실패하면 태블릿을 다시 찾는다
-                else if (++failures % 3 == 0) refresh()
-            }
+            }.also { ok -> if (ok) failures = 0 else onSendFailed() }
         }
+    }
+
+    /**
+     * 연속 3번 실패하면 다시 찾되, 찾기를 새로 시작하는 건 [RESTART_MIN_INTERVAL_MS]에 한 번만 한다.
+     * 예전에는 3번 실패할 때마다(빠르면 3초마다) 찾기를 멈췄다 다시 시작해서, 느린 Wi-Fi에서는
+     * 태블릿 응답을 받기 전에 계속 끊어 버려 몇 분씩 못 찾았다.
+     * 찾기는 켜 둔 채로 두면 태블릿이 다시 알릴 때(앱 재시작·포트 변경) 저절로 새 주소를 받는다.
+     */
+    private fun onSendFailed() {
+        if (++failures < 3) return
+        val now = SystemClock.elapsedRealtime()
+        if (discovery != null && now - lastRestartAt < RESTART_MIN_INTERVAL_MS) return
+        refresh()
     }
 
     /** [다시 연결] 또는 연속 실패 때: 태블릿을 처음부터 다시 찾는다. 찾은 주소는 새로 찾을 때까지 그대로 쓴다 */
@@ -139,17 +200,26 @@ object TabletLink {
         startDiscovery()
     }
 
+    /** IPv6 주소는 URL 에 [ ] 로 감싸야 한다 (범위 표시 %wlan0 의 % 는 %25 로) */
+    private fun urlHost(host: String): String =
+        if (':' in host) "[" + host.replace("%", "%25") + "]" else host
+
     // ---- Wi-Fi 요청 ----
 
     private val wifiCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             Log.d(TAG, "Wi-Fi 연결됨 → 태블릿 찾기")
             wifi = network
+            // Wi-Fi가 끊겼다 다시 붙으면 예전 찾기는 죽은 네트워크에 묶여 있으므로 새로 시작한다
+            stopDiscovery()
             startDiscovery()
         }
 
         override fun onLost(network: Network) {
-            if (wifi == network) wifi = null
+            if (wifi == network) {
+                wifi = null
+                stopDiscovery()
+            }
             Log.d(TAG, "Wi-Fi 끊김")
         }
     }
@@ -196,6 +266,7 @@ object TabletLink {
     private fun startDiscovery() {
         if (discovery != null) return
         val listener = newDiscoveryListener()
+        lastRestartAt = SystemClock.elapsedRealtime()
         runCatching { nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
             .onSuccess { discovery = listener }
             .onFailure { Log.w(TAG, "태블릿 찾기 실패: ${it.message}") }
@@ -221,7 +292,7 @@ object TabletLink {
             }
 
             override fun onServiceResolved(info: NsdServiceInfo) {
-                val host = info.host?.hostAddress
+                val host = preferredHost(info)
                 if (host != null) {
                     Log.d(TAG, "태블릿 주소: ${info.serviceName} → $host:${info.port}")
                     synchronized(this@TabletLink) { resolved[info.serviceName] = host to info.port }
@@ -236,6 +307,13 @@ object TabletLink {
                 resolveNext()
             }
         })
+    }
+
+    /** 주소가 여러 개면 IPv4 를 먼저 쓴다 (IPv6 링크 로컬 주소는 공유기에 따라 안 닿는다) */
+    private fun preferredHost(info: NsdServiceInfo): String? {
+        val all: List<InetAddress> =
+            if (Build.VERSION.SDK_INT >= 34) info.hostAddresses else listOfNotNull(@Suppress("DEPRECATION") info.host)
+        return (all.firstOrNull { it is Inet4Address } ?: all.firstOrNull())?.hostAddress
     }
 
     /** 마지막으로 찾은 태블릿 주소. 워치를 다시 켜도 남도록 저장한다 */

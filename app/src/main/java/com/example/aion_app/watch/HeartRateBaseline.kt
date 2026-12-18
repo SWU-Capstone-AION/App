@@ -144,7 +144,21 @@ class QuietGate(
     }
 
     val pendingCount: Int get() = pending.size
+
+    /**
+     * [at] 시점의 진행 상태 (화면 표시용).
+     * cooldownLeftMs: 행동 뒤 회복 구간이 끝나기까지 남은 시간 (0 이면 회복 중 아님)
+     * holdLeftMs: 가장 오래 기다린 값이 기준선에 들어가기까지 남은 시간 (대기 값이 없으면 null)
+     */
+    fun status(at: Long): GateStatus {
+        val cooldownLeft = lastBehaviorAt?.let { (cooldownMs - (at - it)).coerceAtLeast(0) } ?: 0L
+        val holdLeft = pending.firstOrNull()?.let { (holdMs - (at - it.first)).coerceAtLeast(0) }
+        return GateStatus(cooldownLeftMs = cooldownLeft, holdLeftMs = holdLeft)
+    }
 }
+
+/** 조용한 구간 가드의 진행 상태. 기준선이 "잠시 멈춤"인지와 남은 시간을 화면에 보여 주는 데 쓴다 */
+data class GateStatus(val cooldownLeftMs: Long = 0L, val holdLeftMs: Long? = null)
 
 /** 설계서 4장 ②: 기준선에 넣기 전에 버릴 값 */
 class HrFilter(

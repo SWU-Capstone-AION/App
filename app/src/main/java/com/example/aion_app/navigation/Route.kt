@@ -89,4 +89,9 @@ object Route {
         KIDS_PASSWORD_CHANGE_CHECK,
         KIDS_PASSWORD_CHANGE,
     )
+
+    // ===== 워치 심박을 Wi-Fi로 받을 화면 =====
+    // 감지 화면 + 모니터링 + 미니게임. 미니게임 중에도 심박이 끊기지 않게 한다.
+    // (예전에는 감지 화면·모니터링에서만 받아서 미니게임에 들어가면 워치가 "연결 끊김"이 됐다)
+    val WATCH_HR_ROUTES = KIDS_DETECTION_ROUTES + setOf(MONITOR, WEED_GAME, BOARD_GAME)
 }

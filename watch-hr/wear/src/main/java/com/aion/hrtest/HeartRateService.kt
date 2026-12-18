@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -28,6 +29,13 @@ import kotlinx.coroutines.launch
 private const val TAG = "AionHr"
 private const val CHANNEL_ID = "aion_hr_measure"
 private const val NOTIFICATION_ID = 1
+
+/** 측정이 멈췄을 때 다시 시작하기까지 기다리는 시간 (5 → 10 → 20 → 30초) */
+private const val RESTART_BASE_MS = 5_000L
+private const val RESTART_MAX_MS = 30_000L
+
+/** 운동 세션인데 이만큼 심박이 안 오면 멈춘 것으로 본다 (화면 꺼짐 실측 최장 공백 15.4초보다 넉넉히) */
+private const val STALL_MS = 45_000L
 
 /** 서비스 상태를 화면에 넘기기 위한 통로. 화면이 꺼지거나 다시 켜져도 서비스가 주인이다 */
 object HrServiceState {
@@ -59,6 +67,11 @@ class HeartRateService : LifecycleService() {
     private lateinit var sender: HeartRateSender
     private var measureJob: Job? = null
     private var tickJob: Job? = null
+
+    /** 운동 세션으로 재고 있는지 (멈춤 감시에 씀) */
+    private var usingExercise = false
+    /** 마지막으로 심박이 들어온 시각 (elapsedRealtime) */
+    @Volatile private var lastDataAt = 0L
 
     /** 못 보낸 값 대기열 + "연결 끊김" 판단. 센서 처리와 1초 타이머가 같이 건드리므로 잠금으로 순서를 지킨다 */
     private val outbox = Outbox()
@@ -120,39 +133,70 @@ class HeartRateService : LifecycleService() {
                 tick++
                 if (outbox.size > 0 && tick % 5 == 0) flushOutbox()
                 else HrServiceState._connected.value = outbox.connected(System.currentTimeMillis())
+                checkStall()
             }
         }
         measureJob = lifecycleScope.launch {
             val (exerciseHr, fiveSec) = runCatching { health.exerciseSupport() }.getOrDefault(false to false)
-            if (!exerciseHr && !health.hasHeartRateCapability()) {
+            if (!exerciseHr && !runCatching { health.hasHeartRateCapability() }.getOrDefault(false)) {
                 HrServiceState._status.value = "심박 센서 없음"
                 return@launch
             }
-            HrServiceState._status.value = "측정 중"
+            usingExercise = exerciseHr
             Log.d(TAG, "서비스 측정 시작 (운동 세션=$exerciseHr, 5초 배치=$fiveSec)")
 
-            // 운동 세션을 못 쓰면 MeasureClient로 대신한다 (화면이 꺼지면 60초씩 묶여 온다)
-            val source = if (exerciseHr) health.exerciseHeartRateFlow(fiveSec) else health.heartRateFlow()
-            source.collect { msg ->
-                when (msg) {
-                    is HrMessage.Data -> {
-                        // 미착용 순간에 오는 0 bpm은 화면에도, 전송에도 쓰지 않는다
-                        val valid = msg.samples.filter { it.bpm > 0 }
-                        if (valid.isNotEmpty()) {
-                            HrServiceState._bpm.value = valid.last().bpm
-                            HrServiceState._worn.value = true
+            // 측정 흐름이 끝나거나(세션을 뺏김) 실패해도 서비스는 살아 있으므로, 잠깐 쉬었다 다시 시작한다.
+            // 예전에는 한 번 끝나면 그대로 멈춰서 워치는 "연결됨"인데 태블릿엔 심박이 안 오는 상태가 됐다
+            var attempt = 0
+            while (isActive) {
+                HrServiceState._status.value = "측정 중"
+                lastDataAt = SystemClock.elapsedRealtime()
+                // 운동 세션을 못 쓰면 MeasureClient로 대신한다 (화면이 꺼지면 60초씩 묶여 온다)
+                val source = if (exerciseHr) health.exerciseHeartRateFlow(fiveSec) else health.heartRateFlow()
+                val result = runCatching {
+                    source.collect { msg ->
+                        when (msg) {
+                            is HrMessage.Data -> {
+                                attempt = 0
+                                lastDataAt = SystemClock.elapsedRealtime()
+                                // 미착용 순간에 오는 0 bpm은 화면에도, 전송에도 쓰지 않는다
+                                val valid = msg.samples.filter { it.bpm > 0 }
+                                if (valid.isNotEmpty()) {
+                                    HrServiceState._bpm.value = valid.last().bpm
+                                    HrServiceState._worn.value = true
+                                }
+                                // 대기열에 넣고 밀린 것부터 순서대로 보낸다 (못 보낸 건 남겨 뒀다가 다시)
+                                outboxLock.withLock { outbox.add(msg.samples) }
+                                flushOutbox()
+                            }
+                            is HrMessage.AvailabilityChanged -> {
+                                HrServiceState._worn.value = msg.worn
+                                HrServiceState._status.value = if (msg.worn) "측정 중" else "착용 확인"
+                            }
                         }
-                        // 대기열에 넣고 밀린 것부터 순서대로 보낸다 (못 보낸 건 남겨 뒀다가 다시)
-                        outboxLock.withLock { outbox.add(msg.samples) }
-                        flushOutbox()
-                    }
-                    is HrMessage.AvailabilityChanged -> {
-                        HrServiceState._worn.value = msg.worn
-                        HrServiceState._status.value = if (msg.worn) "측정 중" else "착용 확인"
                     }
                 }
+                if (!isActive) break
+                val wait = (RESTART_BASE_MS shl attempt.coerceAtMost(3)).coerceAtMost(RESTART_MAX_MS)
+                Log.w(TAG, "측정이 멈춤 (${result.exceptionOrNull()?.message ?: "흐름 종료"}) → ${wait / 1000}초 뒤 다시 시작")
+                HrServiceState._status.value = "측정 다시 시작 중"
+                attempt++
+                delay(wait)
             }
         }
+    }
+
+    /**
+     * 운동 세션인데 [STALL_MS] 넘게 심박이 안 오면(손목에 차고 있는데도) 측정을 처음부터 다시 시작한다.
+     * MeasureClient는 화면이 꺼지면 원래 60초씩 묶여 오므로 이 검사를 하지 않는다.
+     */
+    private fun checkStall() {
+        if (!usingExercise || measureJob?.isActive != true || !HrServiceState._worn.value) return
+        if (SystemClock.elapsedRealtime() - lastDataAt < STALL_MS) return
+        Log.w(TAG, "${STALL_MS / 1000}초 넘게 심박이 안 옴 → 측정 다시 시작")
+        measureJob?.cancel()
+        measureJob = null
+        startMeasuring()
     }
 
     private fun goForeground() {

@@ -26,6 +26,8 @@ import androidx.lifecycle.lifecycleScope
 import com.example.aion_app.data.alert.AlertReadStore
 import com.example.aion_app.data.alert.AlertRepository
 import kotlinx.coroutines.launch
+import com.google.firebase.auth.FirebaseAuth
+import com.example.aion_app.watch.WatchHeartRate
 
 import android.view.MotionEvent
 import com.example.aion_app.monitor.rule.RuleV3TouchBus
@@ -53,6 +55,9 @@ class MainActivity : ComponentActivity() {
 
         // 홈 배너 NEW 표시용 '확인한 알림' 저장소
         AlertReadStore.init(this)
+
+        // 로그인한 계정이 바뀌면(다른 아동·로그아웃) 심박 개인 기준선을 새로 모은다
+        watchAuthForBaseline()
 
         createNotificationChannel()
         requestNotificationPermission()
@@ -121,6 +126,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** 화면 회전 등으로 액티비티가 다시 만들어져도 리스너는 한 번만 건다 */
+    private fun watchAuthForBaseline() {
+        if (authListenerAdded) return
+        authListenerAdded = true
+        FirebaseAuth.getInstance().addAuthStateListener { auth ->
+            WatchHeartRate.onUserChanged(auth.currentUser?.uid)
+        }
+    }
+
     // 앱이 이미 떠 있는 상태에서 알림을 누르면 onCreate 대신 여기로 온다
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -158,4 +172,9 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+
+    private companion object {
+        /** 계정 변경 리스너를 프로세스에서 한 번만 걸었는지 */
+        var authListenerAdded = false
+    }
 }
