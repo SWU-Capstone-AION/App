@@ -46,6 +46,7 @@ object WatchHeartRate {
     private val baseline = HeartRateBaseline()
     private val window = HeartRateWindow()
     private val recent = RecentAverage()
+    private val clock = WatchClockOffset()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var ticker: Job? = null
@@ -59,6 +60,10 @@ object WatchHeartRate {
     /** 보류 중(90초 대기, 아직 기준선에 안 들어간) 값 개수. 화면 확인용 */
     private val _pending = MutableStateFlow(0)
     val pending: StateFlow<Int> = _pending.asStateFlow()
+
+    /** 행동 감지로 기준선이 잠시 멈췄는지, 보류 값이 언제 들어가는지 (마지막으로 받은 값 기준) */
+    private val _gateStatus = MutableStateFlow(GateStatus())
+    val gateStatus: StateFlow<GateStatus> = _gateStatus.asStateFlow()
 
     /** 비전 AI가 상동행동으로 본 시각들 (최근 15분). 워치가 늦게 보낸 값도 "잰 시각"에 행동 중이었는지 알 수 있게 남겨 둔다 */
     private val behaviorTimes = ArrayDeque<Long>()
@@ -91,7 +96,9 @@ object WatchHeartRate {
     @Synchronized
     fun onReceived(bpm: Int, at: Long, receivedAt: Long = System.currentTimeMillis()) {
         val t = if (at > receivedAt + 5_000) receivedAt else at
-        window.add(bpm, t)
+        // 끊김 판정·화면 숫자는 태블릿 시계로 본다. 워치 시계가 늦어도 막 받은 값이 "오래된 값"으로 보이지 않게
+        val local = clock.toLocal(at, receivedAt)
+        window.add(bpm, local)
         startTicker()
 
         val check = filter.check(bpm, t)
@@ -104,6 +111,7 @@ object WatchHeartRate {
         val gated = gate.offer(bpm, t, behavior, valid && !elevated)
         gated.commit.forEach { (time, b) -> baseline.add(time, b) }
         _pending.value = gate.pendingCount
+        _gateStatus.value = gate.status(t)
 
         if (valid) recent.add(t, bpm)
         val prev = _hrState.value
@@ -111,7 +119,7 @@ object WatchHeartRate {
             baseline = baseline.current(),
             latestBpm = if (valid) recent.average() else prev.latestBpm,
             // 늦게 온 옛날 값이면 "지금" 위험도로 쓰지 않도록 잰 시각을 둔다 (20초 넘으면 판단 보류)
-            latestAt = if (valid) t else prev.latestAt,
+            latestAt = if (valid) local else prev.latestAt,
         )
         val b = _hrState.value.baseline
         val risk = _hrState.value.risk(receivedAt)
@@ -141,6 +149,31 @@ object WatchHeartRate {
             .format(b.m, b.s))
     }
 
+    /** 지금 기준선이 누구 것인지 (로그인한 계정 uid, 로그아웃이면 null) */
+    private var baselineOwner: String? = null
+    /** 앱을 켠 뒤 계정을 한 번이라도 확인했는지 */
+    private var ownerKnown = false
+
+    /**
+     * 로그인한 계정이 바뀌면 부른다 (로그인·로그아웃·다른 아동으로 바꿔 로그인).
+     * 기준선은 아동마다 달라야 하므로, 계정이 바뀌면 앞 아동의 평소 심박을 버리고 새로 모은다.
+     * 예전에는 초기화를 아무 데서도 부르지 않아, 앱을 끄지 않고 아동이 바뀌면
+     * 최대 10분 동안 앞 아동의 평소 심박으로 위험도를 냈다.
+     * @return 기준선을 초기화했으면 true
+     */
+    @Synchronized
+    fun onUserChanged(uid: String?): Boolean {
+        val prev = baselineOwner
+        val first = !ownerKnown
+        baselineOwner = uid
+        ownerKnown = true
+        // 앱을 켜고 처음 확인하는 순간에는 아직 모은 값이 없으므로 그대로 둔다
+        if (first || prev == uid) return false
+        Log.d(TAG, "계정 바뀜 → 기준선 새로 모으기")
+        resetBaseline()
+        return true
+    }
+
     /** 다른 아동이 쓰거나 워치를 다시 찰 때 기준선만 다시 모은다 */
     @Synchronized
     fun resetBaseline() {
@@ -150,6 +183,7 @@ object WatchHeartRate {
         recent.clear()
         behaviorTimes.clear()
         _pending.value = 0
+        _gateStatus.value = GateStatus()
         _hrState.value = _hrState.value.copy(baseline = baseline.current())
     }
 

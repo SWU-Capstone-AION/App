@@ -63,10 +63,12 @@ private const val OrbMaxScale = 1.0f
 // 시안 이미지의 구체 크기는 각 단계의 스냅샷 시점이 제각각이라 안내문을 기준으로 삼았다.
 //
 // 끝내는 조건
-//   - 시작할 때 워치 심박이 올라가 있었으면(위험도 0.3 이상) 심박이 평소 범위로 내려와
+//   - 기준선이 준비돼 있고 심박이 올라가 있었으면(위험도 0.3 이상) 위험도가 평소 범위로 내려와
 //     10초 이어진 뒤, 하던 호흡이 끝나는 시점에 홈으로 돌아간다. 최대 2분.
-//   - 심박이 내려가는 것을 확인할 수 없으면(워치 끊김, 기준선 준비 전, 처음부터 평소 범위)
-//     기존처럼 4회 뒤에 끝낸다. 호흡 중에 워치가 끊겨도 4회를 채웠으면 끝낸다.
+//   - 기준선이 아직 없지만 워치 심박이 들어오면, 시작할 때 심박보다 8 bpm 이상 내려간 상태가
+//     10초 이어지면 끝낸다. 최대 2분. (BreathingCalm.kt)
+//   - 기준선이 있고 처음부터 평소 범위이거나 워치 심박이 없으면 기존처럼 4회 뒤에 끝낸다.
+//     호흡 중에 워치가 끊겨도 4회를 채웠으면 끝낸다.
 //   - 아동 화면에는 심박 숫자·색을 보여주지 않는다.
 @Composable
 fun KidsBreathingScreen(
@@ -99,7 +101,7 @@ fun KidsBreathingScreen(
     }
 
     LaunchedEffect(Unit) {
-        Log.d(TAG, "호흡 시작: 시작 위험도=${tracker.startRisk}, 심박으로 끝내기=$useHeartRate")
+        Log.d(TAG, "호흡 시작: 방식=${tracker.mode}, 시작 심박=${tracker.startBpm}, 시작 위험도=${tracker.startRisk}")
     }
 
     // 심박은 1초마다 들어오므로 1초마다 진정 여부를 갱신한다
@@ -141,7 +143,7 @@ fun KidsBreathingScreen(
             // 호흡 한 번이 끝날 때만 판단한다 (숨을 내쉬는 도중에 화면이 바뀌지 않게)
             when {
                 !useHeartRate && n >= KidsBreathCount -> end(true, "${KidsBreathCount}회 완료")
-                useHeartRate && calm -> end(true, "심박이 평소 범위로 내려감")
+                useHeartRate && calm -> end(true, "심박이 내려감 (${tracker.mode})")
                 useHeartRate && !heartRateAvailable && n >= KidsBreathCount ->
                     end(true, "워치 심박 끊김 → ${KidsBreathCount}회 완료")
             }

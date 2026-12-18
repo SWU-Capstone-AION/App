@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -26,6 +27,13 @@ private const val SERVICE_TYPE = "_aionhr._tcp"
 /** 이 포트로 받는다. 이미 쓰고 있으면 빈 포트를 받아서 그 번호를 알린다 */
 const val HR_WIFI_PORT = 8766
 
+/** 마지막 화면이 떠난 뒤 이만큼 기다렸다가 닫는다. 화면 전환·잠깐 앱 내리기로 끊기지 않게 */
+private const val STOP_GRACE_MS = 60_000L
+
+/** 8766 포트가 아직 안 풀렸을 때 다시 시도하는 횟수와 간격 */
+private const val BIND_RETRIES = 5
+private const val BIND_RETRY_DELAY_MS = 400L
+
 /**
  * 갤럭시 탭은 워치와 페어링이 안 되므로, 워치가 같은 Wi-Fi로 직접 보내는 심박을 받는다.
  *
@@ -33,7 +41,8 @@ const val HR_WIFI_PORT = 8766
  *  - POST /aion/hr  {"node":"<워치 id>","bpm":78,"at":1759...}  을 받아 WatchHeartRate 로 넘긴다
  *  - 워치는 못 보낸 값을 다시 보내므로, 블루투스 수신과 같은 기준(워치 id + 측정 시각)으로 중복을 거른다
  *
- * 아동 화면(감지 호스트·모니터링)이 켜져 있는 동안만 연다. 두 곳이 같이 쓰므로 사용 횟수를 센다.
+ * 아동 쪽 화면(홈·마이페이지·모니터링·미니게임)에 있는 동안 연다. 여러 곳이 같이 쓰므로 사용 횟수를 세고,
+ * 마지막 사용자가 떠나도 [STOP_GRACE_MS] 동안은 열어 둔다.
  * ⚠ 같은 Wi-Fi 안에서 평문 http 로 받는다. 학교망에서 쓰기 전에 암호화·인증을 붙여야 한다.
  */
 object WifiHrReceiver {
@@ -43,44 +52,89 @@ object WifiHrReceiver {
     private var job: Job? = null
     private var server: ServerSocket? = null
     private var nsd: NsdManager? = null
-    private var registered = false
+    /** 지금 걸어 둔 NSD 등록 리스너. 리스너는 한 번 등록에 한 번만 쓸 수 있어서 매번 새로 만든다 */
+    private var registration: NsdManager.RegistrationListener? = null
+    /** 마지막 사용자가 떠난 뒤 실제로 닫기까지 기다리는 작업 */
+    private var pendingStop: Job? = null
 
     @Synchronized
     fun acquire(context: Context) {
         users++
-        if (users == 1) start(context.applicationContext)
+        // 화면을 옮기는 사이(release → acquire)에는 닫지 않고 그대로 이어 쓴다
+        pendingStop?.cancel()
+        pendingStop = null
+        if (job == null) start(context.applicationContext)
     }
 
+    /**
+     * 마지막 사용자가 떠나도 바로 닫지 않고 [STOP_GRACE_MS] 동안 기다린다.
+     * 예전에는 화면을 옮길 때마다 닫았다 다시 열면서 NSD 재등록이 실패하거나 포트가 바뀌어,
+     * 워치가 태블릿을 다시 찾느라 몇 분씩 끊겼다.
+     */
     @Synchronized
     fun release() {
         if (users == 0) return
         users--
-        if (users == 0) stop()
+        if (users > 0) return
+        pendingStop?.cancel()
+        pendingStop = scope.launch {
+            delay(STOP_GRACE_MS)
+            synchronized(this@WifiHrReceiver) {
+                if (users == 0) stop()
+                pendingStop = null
+            }
+        }
     }
 
     private fun start(context: Context) {
         HrRecordLog.init(context)
         job = scope.launch {
-            val ss = runCatching {
-                ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(HR_WIFI_PORT)) }
-            }.recoverCatching { ServerSocket(0) }.getOrElse {
-                Log.w(TAG, "Wi-Fi 수신 시작 실패: ${it.message}")
+            val ss = bindServer() ?: run {
+                synchronized(this@WifiHrReceiver) { job = null }
                 return@launch
             }
-            server = ss
+            // 소켓을 여는 사이에 stop 됐으면 바로 닫는다 (예전에는 포트를 잡은 채 남아 다음엔 다른 포트로 열렸다)
+            val stillWanted = synchronized(this@WifiHrReceiver) {
+                if (job == coroutineContext[Job] ) { server = ss; true } else false
+            }
+            if (!stillWanted) { runCatching { ss.close() }; return@launch }
+
             advertise(context, ss.localPort)
             Log.d(TAG, "Wi-Fi 수신 대기: 포트 ${ss.localPort}")
-            while (isActive) {
-                val socket = runCatching { ss.accept() }.getOrNull() ?: break
-                launch { handle(socket) }
+            try {
+                while (isActive) {
+                    val socket = runCatching { ss.accept() }.getOrNull() ?: break
+                    launch { runCatching { handle(socket) }.onFailure { Log.w(TAG, "Wi-Fi 요청 처리 실패: ${it.message}") } }
+                }
+            } finally {
+                runCatching { ss.close() }
             }
         }
     }
 
+    /**
+     * 워치가 기억한 주소(포트 8766)가 계속 맞도록 같은 포트를 몇 번 더 시도한다.
+     * 그래도 안 되면 빈 포트를 받는다 (NSD 로 새 포트를 알리므로 워치가 다시 찾을 수 있다).
+     */
+    private suspend fun bindServer(): ServerSocket? {
+        repeat(BIND_RETRIES) { attempt ->
+            val ss = runCatching {
+                ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(HR_WIFI_PORT)) }
+            }.getOrNull()
+            if (ss != null) return ss
+            if (attempt < BIND_RETRIES - 1) delay(BIND_RETRY_DELAY_MS)
+        }
+        Log.w(TAG, "포트 $HR_WIFI_PORT 사용 중 → 빈 포트로 연다")
+        return runCatching { ServerSocket(0) }
+            .onFailure { Log.w(TAG, "Wi-Fi 수신 시작 실패: ${it.message}") }
+            .getOrNull()
+    }
+
     @Synchronized
     private fun stop() {
-        if (registered) runCatching { nsd?.unregisterService(registration) }
-        registered = false
+        // 등록 결과가 오기 전이어도 지금 리스너로 해제한다 (예전에는 registered=false 라 해제를 건너뛰었다)
+        registration?.let { listener -> runCatching { nsd?.unregisterService(listener) } }
+        registration = null
         runCatching { server?.close() }
         server = null
         job?.cancel()
@@ -90,15 +144,14 @@ object WifiHrReceiver {
 
     // ---- 같은 Wi-Fi에 알리기 ----
 
-    private val registration = object : NsdManager.RegistrationListener {
+    private fun newRegistrationListener() = object : NsdManager.RegistrationListener {
         override fun onServiceRegistered(info: NsdServiceInfo) {
-            registered = true
             Log.d(TAG, "Wi-Fi 알림 등록: ${info.serviceName}")
         }
         override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {
             Log.w(TAG, "Wi-Fi 알림 등록 실패: $errorCode")
         }
-        override fun onServiceUnregistered(info: NsdServiceInfo) { registered = false }
+        override fun onServiceUnregistered(info: NsdServiceInfo) {}
         override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
     }
 
@@ -110,8 +163,17 @@ object WifiHrReceiver {
             serviceType = SERVICE_TYPE
             setPort(port)
         }
-        runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registration) }
-            .onFailure { Log.w(TAG, "Wi-Fi 알림 실패: ${it.message}") }
+        val listener = newRegistrationListener()
+        synchronized(this) {
+            // 그사이 stop 됐으면 알리지 않는다
+            if (job == null) return
+            registration = listener
+        }
+        runCatching { manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
+            .onFailure {
+                Log.w(TAG, "Wi-Fi 알림 실패: ${it.message}")
+                synchronized(this) { if (registration === listener) registration = null }
+            }
     }
 
     /** 설정 > 휴대전화 정보의 기기 이름 (예: "은서의 Galaxy Tab S9"). 없으면 모델명 */
@@ -139,7 +201,27 @@ object WifiHrReceiver {
                 .onFailure { Log.w(TAG, "Wi-Fi 수신 파싱 실패: ${it.message}") }
                 .isSuccess
         val status = if (ok) "200 OK" else "400 Bad Request"
-        s.getOutputStream().write("HTTP/1.1 $status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+        // 응답 본문에 개인 기준선 단계를 실어 보낸다. 워치가 화면에 "평소 심박 모으는 중 · 1분 20초"처럼 보여 준다
+        val body = if (ok) stageJson(System.currentTimeMillis()).toByteArray(Charsets.UTF_8) else ByteArray(0)
+        val head = "HTTP/1.1 $status\r\nContent-Type: application/json; charset=utf-8\r\n" +
+            "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
+        val out = s.getOutputStream()
+        out.write(head.toByteArray())
+        out.write(body)
+        out.flush()
+    }
+
+    /** {"phase":"COLLECTING","progress":0.42,"remainSec":120,"count":30,"m":76.0} */
+    private fun stageJson(now: Long): String {
+        val p = baselineProgress(WatchHeartRate.hrState.value, WatchHeartRate.pending.value, now, WatchHeartRate.gateStatus.value)
+        return JSONObject().apply {
+            put("phase", p.phase.name)
+            put("progress", Math.round(p.progress * 100) / 100.0)
+            p.remainSec?.let { put("remainSec", it) }
+            put("count", p.count)
+            if (p.paused) { put("paused", true); put("pausedSec", p.pausedSec) }
+            p.m?.let { put("m", Math.round(it * 10) / 10.0) }
+        }.toString()
     }
 
     private fun accept(json: String, now: Long) {

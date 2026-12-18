@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -47,6 +48,7 @@ import com.example.aion_app.ui.screen.kids.KidsProfileSetupScreen
 import com.example.aion_app.ui.screen.kids.KidsOnboardingCompleteScreen
 import com.example.aion_app.ui.screen.kids.KidsHomeScreen
 import com.example.aion_app.watch.WatchHeartRate
+import com.example.aion_app.watch.WifiHrReceiver
 import com.example.aion_app.ui.screen.kids.HelpRequestViewModel
 import com.example.aion_app.ui.screen.kids.reward.RewardSource
 import com.example.aion_app.ui.screen.kids.reward.RewardViewModel
@@ -437,7 +439,7 @@ fun AionNavHost() {
                 //
                 // 감지되면 KidsHomeScreen 이 알아서 진정 제안 팝업으로 넘어간다.
                 //   감지 → 팝업 → 호흡 → 홈 복귀
-                //   호흡은 워치 심박이 올라가 있었으면 심박이 평소로 내려갈 때까지(최대 2분), 아니면 4회.
+                //   호흡은 워치 심박이 내려갈 때까지(최대 2분, 기준선 대비 또는 시작 심박 대비), 심박이 없으면 4회.
                 //
                 // 마이페이지 등 다른 아동용 화면에 있는 동안 감지된 경우,
                 // 홈으로 돌아온 시점에 팝업이 뜬다.
@@ -1023,5 +1025,14 @@ fun AionNavHost() {
         StereotypyDetectionHost(
             enabled = backStackEntry?.destination?.route in Route.KIDS_DETECTION_ROUTES
         )
+
+        // ===== 워치 심박 Wi-Fi 수신 =====
+        // 아동 쪽 화면 전체(미니게임 포함)에서 하나로 열어 둔다. 화면을 옮겨도 다시 열지 않는다.
+        val hrContext = LocalContext.current
+        val receiveWatchHr = backStackEntry?.destination?.route in Route.WATCH_HR_ROUTES
+        DisposableEffect(receiveWatchHr) {
+            if (receiveWatchHr) WifiHrReceiver.acquire(hrContext)
+            onDispose { if (receiveWatchHr) WifiHrReceiver.release() }
+        }
     }
 }

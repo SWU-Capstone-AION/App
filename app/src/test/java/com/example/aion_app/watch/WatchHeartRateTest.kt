@@ -15,6 +15,25 @@ class WatchHeartRateTest {
     fun reset() = WatchHeartRate.resetBaseline()
 
     @Test
+    fun `다른 아동으로 로그인하면 기준선을 새로 모은다`() {
+        WatchHeartRate.onUserChanged("childA")
+        val arrived = t0 + 200_500
+        for (i in 0 until 200) WatchHeartRate.onReceived(70, at = t0 + i * 1_000L, receivedAt = arrived)
+        assertTrue(WatchHeartRate.hrState.value.baseline.count > 0)
+
+        // 같은 계정이면 그대로
+        assertEquals(false, WatchHeartRate.onUserChanged("childA"))
+        assertTrue(WatchHeartRate.hrState.value.baseline.count > 0)
+
+        // 로그아웃 → 다른 아동 로그인: 초기화
+        assertEquals(true, WatchHeartRate.onUserChanged(null))
+        assertEquals(0, WatchHeartRate.hrState.value.baseline.count)
+        assertEquals(false, WatchHeartRate.onUserChanged(null))
+        assertEquals(true, WatchHeartRate.onUserChanged("childB"))
+        assertEquals(0, WatchHeartRate.hrState.value.baseline.count)
+    }
+
+    @Test
     fun `한꺼번에 받은 200초치 값도 잰 시각대로 기준선에 들어간다`() {
         // 실기기 상황: 연결이 끊긴 동안 모인 값이 1초 안에 한 번에 도착
         val arrived = t0 + 200_500
