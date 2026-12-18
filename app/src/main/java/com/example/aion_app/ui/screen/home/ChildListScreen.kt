@@ -183,7 +183,7 @@ private fun ChildListItem(
         Spacer(modifier = Modifier.width(12.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = child.name,
                     fontSize = 16.sp,
@@ -194,8 +194,7 @@ private fun ChildListItem(
                 Text(
                     text = "${child.gender} · ${child.age}세",
                     fontSize = 12.sp,
-                    color = GrayText,
-                    modifier = Modifier.padding(bottom = 1.dp)
+                    color = GrayText
                 )
             }
             Spacer(modifier = Modifier.height(2.dp))
