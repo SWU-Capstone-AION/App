@@ -1,5 +1,6 @@
 package com.aion.hrtest
 
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -92,7 +93,7 @@ fun AionWatchApp(
     ambient: Boolean = false,
 ) {
     if (ambient) {
-        AmbientScreen(screen, bpm)
+        AmbientScreen(screen, bpm, stage)
         return
     }
     var choosing by remember { mutableStateOf(false) }
@@ -234,20 +235,25 @@ private fun MeasuringScreen(bpm: Int, onStop: () -> Unit, stage: BaselineStage? 
                 when {
                     collecting && live?.paused == true -> "움직임 감지 · 잠시 멈춤"
                     collecting -> "평소 심박 재는 중" + (live?.remainSec?.let { " · %d:%02d".format(it / 60, it % 60) } ?: "")
-                    ready -> "평소 ${live?.m?.toInt()} bpm 기준"
+                    ready -> "평소 ${live?.m?.roundToInt()} bpm 기준"
                     else -> "연결됨"
                 },
                 color = SubText, fontSize = 9.sp, maxLines = 1,
             )
         }
-        Spacer(Modifier.height(6.dp))
+        // 기준 심박과 위험도. 모으는 중이면 지금까지의 중간값을 보여 준다
+        baselineLine(live)?.let { (text, color) ->
+            Spacer(Modifier.height(3.dp))
+            Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
+        Spacer(Modifier.height(5.dp))
         PillButton("중지", filled = false, onClick = onStop, height = 34)
     }
 }
 
 /** 화면이 꺼진 동안(앰비언트): 검은 바탕, 회색 글씨, 버튼 없음. 측정은 서비스에서 그대로 이어진다 */
 @Composable
-private fun AmbientScreen(screen: WatchScreen, bpm: Int) {
+private fun AmbientScreen(screen: WatchScreen, bpm: Int, stage: BaselineStage? = null) {
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("A I O N", color = Color.Gray, fontSize = 8.sp, letterSpacing = 1.sp)
@@ -264,6 +270,13 @@ private fun AmbientScreen(screen: WatchScreen, bpm: Int) {
                     },
                     color = Color.Gray, fontSize = 9.sp,
                 )
+                if (screen == WatchScreen.MEASURING) {
+                    val live = stage?.takeIf { System.currentTimeMillis() - it.at < 30_000 }
+                    baselineLine(live)?.let { (text, _) ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(text, color = Color.Gray, fontSize = 9.sp, maxLines = 1)
+                    }
+                }
             }
         }
     }
@@ -378,3 +391,28 @@ private fun PreviewDisconnected() = PreviewOf(WatchScreen.DISCONNECTED)
 @Preview(name = "4 착용 확인", device = WearDevices.LARGE_ROUND, showSystemUi = true)
 @Composable
 private fun PreviewNotWorn() = PreviewOf(WatchScreen.NOT_WORN)
+
+/**
+ * 기준 심박·위험도 한 줄.
+ *  - 모으는 중: "평소 119 bpm (모으는 중)" — 지금까지 모은 값의 중간값
+ *  - 준비됨:   "위험도 35% · 평소 119±4" — 색은 낮음(초록) / 주의(노랑) / 높음(빨강)
+ * 태블릿 응답이 없거나 아직 값이 없으면 null
+ */
+private fun baselineLine(live: BaselineStage?): Pair<String, Color>? {
+    val m = live?.m?.roundToInt() ?: return null
+    val s = live.s?.roundToInt()
+    return when (live.phase) {
+        "READY" -> {
+            val risk = live.risk
+            val base = "평소 $m" + (s?.let { "±$it" } ?: "")
+            if (risk == null) base to SubText
+            else "위험도 ${(risk * 100).roundToInt()}% · $base" to when {
+                risk >= 0.7 -> Heart
+                risk >= 0.3 -> Warn
+                else -> Ok
+            }
+        }
+        "COLLECTING" -> "평소 $m bpm (모으는 중)" to SubText
+        else -> null
+    }
+}

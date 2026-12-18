@@ -50,8 +50,12 @@ data class BaselineStage(
     val progress: Float,
     /** 판단 시작까지 남은 대략 시간(초). 모으는 중일 때만 */
     val remainSec: Int?,
-    /** 평소 심박 */
+    /** 평소 심박. 모으는 중이면 지금까지 모은 값의 중간값 */
     val m: Double?,
+    /** 평소 흔들림 (bpm) */
+    val s: Double?,
+    /** 지금 심박 위험도 0~1. 기준선 준비 전·끊김이면 null */
+    val risk: Double?,
     /** 상동행동 감지로 기준선 모으기가 잠시 멈춤 */
     val paused: Boolean,
     /** 워치가 받은 시각 */
@@ -96,6 +100,8 @@ object TabletLink {
             progress = o.optDouble("progress", 0.0).toFloat(),
             remainSec = if (o.has("remainSec")) o.getInt("remainSec") else null,
             m = if (o.has("m")) o.getDouble("m") else null,
+            s = if (o.has("s")) o.getDouble("s") else null,
+            risk = if (o.has("risk")) o.getDouble("risk") else null,
             paused = o.optBoolean("paused", false),
             at = System.currentTimeMillis(),
         )

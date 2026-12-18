@@ -211,9 +211,13 @@ object WifiHrReceiver {
         out.flush()
     }
 
-    /** {"phase":"COLLECTING","progress":0.42,"remainSec":120,"count":30,"m":76.0} */
+    /**
+     * {"phase":"READY","progress":1.0,"count":312,"m":76.0,"s":4.4,"risk":0.35}
+     * m·s 는 모으는 중이면 지금까지 모은 값으로 낸 중간값이다. risk 는 기준선이 준비된 뒤에만 있다.
+     */
     private fun stageJson(now: Long): String {
-        val p = baselineProgress(WatchHeartRate.hrState.value, WatchHeartRate.pending.value, now, WatchHeartRate.gateStatus.value)
+        val state = WatchHeartRate.hrState.value
+        val p = baselineProgress(state, WatchHeartRate.pending.value, now, WatchHeartRate.gateStatus.value)
         return JSONObject().apply {
             put("phase", p.phase.name)
             put("progress", Math.round(p.progress * 100) / 100.0)
@@ -221,6 +225,8 @@ object WifiHrReceiver {
             put("count", p.count)
             if (p.paused) { put("paused", true); put("pausedSec", p.pausedSec) }
             p.m?.let { put("m", Math.round(it * 10) / 10.0) }
+            p.s?.let { put("s", Math.round(it * 10) / 10.0) }
+            state.risk(now)?.let { put("risk", Math.round(it * 100) / 100.0) }
         }.toString()
     }
 
