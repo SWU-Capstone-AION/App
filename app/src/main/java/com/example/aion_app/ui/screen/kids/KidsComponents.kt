@@ -388,6 +388,7 @@ private fun KidsToggleButton(
             .height(KidsItemHeight)
             .clip(RoundedCornerShape(KidsCorner))
             .background(if (isSelected) LightHover else GreyLightHover)
+            .kidsSelectedBorder(isSelected, KidsCorner)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
