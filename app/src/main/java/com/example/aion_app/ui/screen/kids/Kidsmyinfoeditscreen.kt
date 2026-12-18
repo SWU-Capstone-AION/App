@@ -207,7 +207,7 @@ fun KidsMyInfoEditScreen(
 
         // ===== 감각 자극 (다중 선택) =====
         Spacer(Modifier.height(SectionTopGap))
-        KidsInfoLabel("민감하게 반응하는 감각 자극")
+        KidsInfoLabel("민감하게 반응하는 감각 자극", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
         AllSensitiveStimuli.forEachIndexed { index, option ->
             if (index > 0) Spacer(Modifier.height(PillGap))
@@ -225,7 +225,7 @@ fun KidsMyInfoEditScreen(
 
         // ===== 행동 특성 (다중 선택) =====
         Spacer(Modifier.height(SectionTopGap))
-        KidsInfoLabel("주로 나타나는 행동 특성")
+        KidsInfoLabel("주로 나타나는 행동 특성", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
         AllBehaviorTraits.forEachIndexed { index, option ->
             if (index > 0) Spacer(Modifier.height(PillGap))
