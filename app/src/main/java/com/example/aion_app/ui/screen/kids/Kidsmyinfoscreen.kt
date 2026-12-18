@@ -176,6 +176,7 @@ internal fun KidsInfoPill(
             .height(KidsItemHeight)
             .clip(RoundedCornerShape(KidsPillCorner))
             .background(if (isSelected) LightHover else GreyLightHover)
+            .kidsSelectedBorder(isSelected, KidsPillCorner)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center
     ) {
