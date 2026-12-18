@@ -1,6 +1,7 @@
 package com.example.aion_app.ui.screen.login
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -154,12 +155,17 @@ private fun SingleLineTitle(
 }
 
 @Composable
-private fun StepScaffold(
+internal fun StepScaffold(
     title: String? = null,                  // null 이면 큰 제목 없이 본문만 (시안 3p)
     subtitle: String? = null,              // 작은 안내 (선택지 단계에만 있음)
     nextEnabled: Boolean,                   // 다음 버튼 활성화 여부
     onBackClick: () -> Unit,
     onNext: () -> Unit,
+    // 아래는 교사앱 「새 계정 만들기」에서만 바꾼다. 기본값이면 회원가입 화면 그대로.
+    topBarTitle: String = "회원가입",
+    stepLabel: String? = null,              // "1 / 2" 처럼 제목 위 작은 파란 글씨
+    heading: String? = null,                // 왼쪽 정렬 큰 제목 ("기본 정보")
+    nextText: String = "다음",
     content: @Composable ColumnScope.() -> Unit   // 가운데 들어갈 내용
 ) {
     Column(
@@ -171,7 +177,7 @@ private fun StepScaffold(
         // ===== 상단바 =====
         // 시안 2~5p: 회원가입 단계 화면엔 로고가 없고 "회원가입" 타이틀 바가 들어간다.
         // 상단바는 화면 끝까지 닿아야 해서 가로 패딩(46dp) 바깥에 둔다.
-        AionTopBar(title = "회원가입", onBackClick = onBackClick)
+        AionTopBar(title = topBarTitle, onBackClick = onBackClick)
 
         // ===== 본문 (기존과 동일하게 좌우 46dp) =====
         Column(
@@ -182,6 +188,27 @@ private fun StepScaffold(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(HeaderToTitleGap))
+
+            // ===== 단계 표시 + 왼쪽 정렬 제목 (새 계정 만들기) =====
+            if (stepLabel != null) {
+                Text(
+                    text = stepLabel,
+                    fontSize = 12.sp,
+                    color = Normal,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            if (heading != null) {
+                Text(
+                    text = heading,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(28.dp))
+            }
 
             // ===== 제목 (있을 때만) =====
             if (title != null) {
@@ -210,7 +237,7 @@ private fun StepScaffold(
 
             // ===== 공용 AionPrimaryButton으로 통일 =====
             AionPrimaryButton(
-                text = "다음",
+                text = nextText,
                 onClick = onNext,
                 enabled = nextEnabled
             )
@@ -236,8 +263,12 @@ private fun SelectablePill(
             .fillMaxWidth()
             .height(52.dp)
             .clip(RoundedCornerShape(26.dp))
-            // 선택 상태 = Blue Light:hover (#E8EFFC) — 교사용/아동용 토글과 동일한 토큰
+            // 선택 상태 = Blue Light:hover (#E8EFFC) 배경 + Normal (#6495ED) 테두리 — 로그인 교사용/아동용 토글과 동일
             .background(if (isSelected) LightHover else GreyLightHover)
+            .then(
+                if (isSelected) Modifier.border(1.dp, Normal, RoundedCornerShape(26.dp))
+                else Modifier
+            )
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -256,10 +287,14 @@ private fun SelectablePill(
 // ============================================
 // 시안에서 세 항목이 한 화면에 모여 있어, 큰 제목 없이 섹션 라벨만 왼쪽 정렬로 둔다.
 @Composable
-private fun BasicInfoStep(
+internal fun BasicInfoStep(
     current: ChildProfile,
     onBackClick: () -> Unit,
-    onNext: (ChildProfile) -> Unit
+    onNext: (ChildProfile) -> Unit,
+    // 교사앱 「새 계정 만들기」에서만 넘긴다. 기본값이면 회원가입 화면 그대로.
+    topBarTitle: String = "회원가입",
+    stepLabel: String? = null,
+    heading: String? = null
 ) {
     var name by remember { mutableStateOf(current.name) }
     var gender by remember { mutableStateOf(current.gender) }
@@ -275,6 +310,9 @@ private fun BasicInfoStep(
         title = null,                       // 시안 3p는 큰 제목이 없음
         nextEnabled = name.isNotBlank() && gender != null && birthChosen,
         onBackClick = onBackClick,
+        topBarTitle = topBarTitle,
+        stepLabel = stepLabel,
+        heading = heading,
         onNext = {
             onNext(
                 current.copy(
@@ -365,7 +403,7 @@ private fun BasicInfoStep(
 
 // 섹션 라벨 (왼쪽 정렬)
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(
         text = text,
         fontSize = 15.sp,

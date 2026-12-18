@@ -28,6 +28,7 @@ object Route {
 
     const val CHILD_LINK = "child_link"
     const val CHILD_LIST = "child_list"
+    const val CHILD_CREATE = "child_create"   // 교사가 아이 계정 대신 만들기
 
     const val PASSWORD_FIND = "password_find"
     const val PASSWORD_FIND_RESULT = "password_find_result"

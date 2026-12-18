@@ -2,6 +2,7 @@ package com.example.aion_app.data.auth
 
 import android.util.Log
 import com.example.aion_app.ui.screen.login.ChildProfile
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
@@ -89,6 +90,84 @@ class FirebaseAuthRepository(
         }
 
         Unit
+    }
+
+    // ============================================
+    // 교사가 아이 계정 대신 만들기
+    // ============================================
+    /**
+     * Firebase 는 계정을 새로 만들면 그 계정으로 자동 로그인된다.
+     * 그대로 하면 교사가 로그아웃되고 아이로 로그인돼 버리므로,
+     * 계정 만들기는 '보조 연결'(이름이 다른 FirebaseApp)에서 따로 하고 끝나면 그 연결만 로그아웃한다.
+     * 교사 로그인(기본 연결)은 건드리지 않는다.
+     *
+     * 저장 모양은 아동이 직접 가입할 때와 같고, teacherId 만 처음부터 채운다.
+     * 보조 연결에서는 아이 본인으로 로그인된 상태라 보안 규칙(본인 문서만 생성)도 그대로 통과한다.
+     */
+    override suspend fun createChildForTeacher(
+        loginId: String,
+        password: String,
+        profile: ChildProfile
+    ): Result<Unit> = runCatching {
+        val teacherUid = auth.currentUser?.uid
+            ?: throw IllegalStateException("로그인이 필요합니다.")
+        val trimmedId = loginId.trim()
+
+        if (trimmedId.isBlank()) throw IllegalArgumentException("아이디를 입력해 주세요.")
+        if (!PASSWORD_PATTERN.matches(password)) {
+            throw IllegalArgumentException("영문, 숫자 포함 8자 이상 입력해 주세요.")
+        }
+
+        // 1) 아이디 중복 확인
+        val existing = db.collection("loginIds").document(trimmedId).get().await()
+        if (existing.exists()) throw IllegalStateException("이미 사용 중인 아이디입니다.")
+
+        val secondary = secondaryApp()
+        val secondaryAuth = FirebaseAuth.getInstance(secondary)
+        val secondaryDb = FirebaseFirestore.getInstance(secondary)
+        val authEmail = trimmedId.toInternalEmail()
+
+        try {
+            // 2) Auth 계정 생성 (보조 연결에서만 아이로 로그인된다)
+            val childUid = try {
+                secondaryAuth.createUserWithEmailAndPassword(authEmail, password)
+                    .await()
+                    .user?.uid
+            } catch (e: FirebaseAuthUserCollisionException) {
+                throw IllegalStateException("이미 사용 중인 아이디입니다.")
+            } ?: throw IllegalStateException("계정 생성에 실패했습니다.")
+
+            // 3) Firestore 기록 — 실패하면 방금 만든 Auth 계정을 되돌린다
+            val document = buildUserDocument(trimmedId, authEmail, ROLE_CHILD, profile)
+                .toMutableMap()
+            document["teacherId"] = teacherUid
+
+            try {
+                secondaryDb.runBatch { batch ->
+                    batch.set(secondaryDb.collection("users").document(childUid), document)
+                    batch.set(
+                        secondaryDb.collection("loginIds").document(trimmedId),
+                        mapOf("uid" to childUid, "email" to authEmail)
+                    )
+                }.await()
+            } catch (e: Exception) {
+                secondaryAuth.currentUser?.delete()?.await()
+                throw e
+            }
+        } finally {
+            // 보조 연결의 아이 로그인만 끊는다. 교사 로그인은 그대로.
+            secondaryAuth.signOut()
+        }
+
+        Unit
+    }
+
+    /** 아이 계정 만들기 전용 보조 연결. 한 번 만들면 다시 쓴다. */
+    private fun secondaryApp(): FirebaseApp {
+        val main = FirebaseApp.getInstance()
+        val context = main.applicationContext
+        return FirebaseApp.getApps(context).firstOrNull { it.name == SECONDARY_APP_NAME }
+            ?: FirebaseApp.initializeApp(context, main.options, SECONDARY_APP_NAME)
     }
 
     override suspend fun login(loginId: String, password: String): Result<UserRole> = runCatching {
@@ -220,21 +299,26 @@ class FirebaseAuthRepository(
         gender: String?,
         birthYear: Int?,
         birthMonth: Int?,
-        birthDay: Int?
+        birthDay: Int?,
+        sensoryTraits: List<String>?,
+        behaviors: List<String>?
     ): Result<Unit> = runCatching {
         val uid = auth.currentUser?.uid
             ?: throw IllegalStateException("로그인이 필요합니다.")
         if (name.isBlank()) throw IllegalArgumentException("이름을 입력해 주세요.")
 
-        db.collection("users").document(uid).update(
-            mapOf(
-                "name" to name.trim(),
-                "gender" to gender,
-                "birthYear" to birthYear,
-                "birthMonth" to birthMonth,
-                "birthDay" to birthDay,
-            )
-        ).await()
+        val fields = mutableMapOf<String, Any?>(
+            "name" to name.trim(),
+            "gender" to gender,
+            "birthYear" to birthYear,
+            "birthMonth" to birthMonth,
+            "birthDay" to birthDay,
+        )
+        // 아동 계정만 넘어온다. (교사 계정에는 이 항목이 없다)
+        if (sensoryTraits != null) fields["sensoryTraits"] = sensoryTraits
+        if (behaviors != null) fields["behaviors"] = behaviors
+
+        db.collection("users").document(uid).update(fields).await()
 
         Unit
     }
@@ -495,6 +579,7 @@ class FirebaseAuthRepository(
         const val ROLE_CHILD = "CHILD"
 
         private const val FCM_TAG = "FCM_TOKEN"
+        private const val SECONDARY_APP_NAME = "child-account-creator"
         private const val INTERNAL_EMAIL_DOMAIN = "@aion.local"
         private const val LOGIN_FAILED_MESSAGE = "아이디 또는 비밀번호가 올바르지 않습니다."
         private const val ID_NOT_FOUND_MESSAGE = "일치하는 가입 정보가 없습니다."

@@ -93,6 +93,9 @@ fun KidsMyInfoScreen(
         Spacer(Modifier.height(SectionTopGap))
         KidsInfoLabel("민감하게 반응하는 감각 자극", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
+        if (sensitiveStimuli.isEmpty()) {
+            KidsInfoEmptyText()
+        }
         sensitiveStimuli.forEachIndexed { index, tag ->
             if (index > 0) Spacer(Modifier.height(PillGap))
             KidsInfoPill(text = tag)
@@ -104,6 +107,9 @@ fun KidsMyInfoScreen(
         Spacer(Modifier.height(SectionTopGap))
         KidsInfoLabel("주로 나타나는 행동 특성", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
+        if (behaviorTraits.isEmpty()) {
+            KidsInfoEmptyText()
+        }
         behaviorTraits.forEachIndexed { index, tag ->
             if (index > 0) Spacer(Modifier.height(PillGap))
             KidsInfoPill(text = tag)
@@ -117,6 +123,21 @@ fun KidsMyInfoScreen(
 // ============================================================
 // 조회 / 수정 화면이 함께 쓰는 부품
 // ============================================================
+
+/**
+ * 감각 자극·행동 특성이 비어 있을 때 안내.
+ * 선생님이 교사앱에서 대신 만든 계정은 이 두 항목 없이 만들어지므로,
+ * 아이(또는 선생님)가 [수정하기]에서 채우도록 알려준다.
+ */
+@Composable
+private fun KidsInfoEmptyText() {
+    Text(
+        text = "아직 선택하지 않았어요. [수정하기]에서 선택해 주세요.",
+        fontSize = 14.sp,
+        color = GreyNormalActive,
+        modifier = Modifier.fillMaxWidth()
+    )
+}
 
 /** 왼쪽 회색 라벨 */
 @Composable
@@ -196,4 +217,13 @@ internal fun KidsInfoPill(
 @Composable
 private fun KidsMyInfoScreenPreview() {
     AionTheme { KidsMyInfoScreen() }
+}
+
+// 선생님이 대신 만든 계정 (감각 자극·행동 특성 비어 있음)
+@Preview(showBackground = true, widthDp = 930, heightDp = 582, name = "2p 내 정보 (비어 있음)")
+@Composable
+private fun KidsMyInfoScreenEmptyPreview() {
+    AionTheme {
+        KidsMyInfoScreen(sensitiveStimuli = emptyList(), behaviorTraits = emptyList())
+    }
 }
