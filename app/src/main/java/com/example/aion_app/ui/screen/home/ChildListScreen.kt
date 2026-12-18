@@ -69,7 +69,7 @@ fun ChildListScreen(
         ) {
             Spacer(modifier = Modifier.height(20.dp))
 
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "우리반 아이들",
                     fontSize = 16.sp,
@@ -80,8 +80,7 @@ fun ChildListScreen(
                 Text(
                     text = "${children.size}명",
                     fontSize = 13.sp,
-                    color = GrayText,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    color = GrayText
                 )
             }
 
