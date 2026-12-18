@@ -4,8 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -57,6 +59,8 @@ fun MyPageScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // 화면이 짧은 기기에서 아래쪽 메뉴가 눌리거나 잘리지 않도록 스크롤한다
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -175,7 +179,8 @@ private fun MenuItem(
         Icon(
             imageVector = Icons.Default.KeyboardArrowRight,
             contentDescription = null,
-            tint = DarkHover
+            tint = DarkHover,
+            modifier = Modifier.size(24.dp)
         )
     }
 }

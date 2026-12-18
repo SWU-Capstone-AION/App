@@ -53,7 +53,7 @@ data class AiInsight(
     val title: String,       // "12~13시 집중 발생"
     val description: String, // 본문 설명
     // 행동 카드만 씀: 행동별 건수 (많은 순 → 같으면 가나다순).
-    // 비어 있지 않으면 title 대신 이 목록을 그리고, 최다 건수 줄들 바로 아래에 description 을 둔다.
+    // 비어 있지 않으면 title 대신 이 중 최다 건수 행동만 그리고, 바로 아래에 description 을 둔다.
     val behaviors: List<BehaviorCount> = emptyList()
 )
 
