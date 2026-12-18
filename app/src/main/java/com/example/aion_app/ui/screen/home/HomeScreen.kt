@@ -126,7 +126,7 @@ fun HomeScreen(
 // 우리반 아이들 섹션 헤더
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "우리반 아이들",
@@ -138,8 +138,7 @@ fun HomeScreen(
                 Text(
                     text = "${students.size}명",
                     fontSize = 13.sp,
-                    color = GrayText,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    color = GrayText
                 )
             }
 
