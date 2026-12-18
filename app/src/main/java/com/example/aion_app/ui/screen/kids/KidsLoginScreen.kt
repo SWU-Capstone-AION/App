@@ -27,7 +27,7 @@ import com.example.aion_app.ui.theme.RedError
 
 // 로고 크기 (프리뷰 보고 이 두 값만 조절하면 됨)
 // 심볼+텍스트 로고 너비. 크기 조절이 필요하면 이 값만 바꾸면 된다.
-private val LogoWidth = 79.dp
+private val LogoWidth = 100.dp
 
 // ============================================================
 // 시안 1p — 아동용 로그인
@@ -48,7 +48,8 @@ fun KidsLoginScreen(
     var password by remember { mutableStateOf("") }
 
     KidsScreenFrame {
-        Spacer(Modifier.height(32.dp))
+        // 로고 위아래 여백 + 로고 = 143dp. 이 합을 유지해야 아래 버튼까지 한 화면에 들어온다.
+        Spacer(Modifier.height(22.dp))
 
         Image(
             painter = painterResource(R.drawable.logo_symbol_text_blue),
@@ -57,7 +58,7 @@ fun KidsLoginScreen(
             modifier = Modifier.width(LogoWidth)
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(21.dp))
 
         // ===== 교사용 / 아동용 =====
         KidsTypeToggle(

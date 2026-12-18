@@ -60,7 +60,7 @@ import com.example.aion_app.ui.theme.White
 // 이 파일이 쓰는 색 (Color.kt 토큰)
 //   입력칸·미선택 배경    GreyLightHover   #F6F7F8
 //   플레이스홀더·안내문구  GreyNormalActive  #9BA0A4
-//   선택 상태             LightHover        #E8EFFC
+//   선택 상태             LightHover        #E8EFFC + 테두리 Normal #6495ED
 //   테두리·구체 글로우     LightActive       #CFDEF9
 //   본문 텍스트           AionTextDark      #2D3C4A
 // ============================================================
@@ -351,6 +351,14 @@ fun KidsPrimaryButton(
 }
 
 // ============================================================
+// 선택된 버튼의 파란 테두리 (Normal #6495ED)
+// ============================================================
+// 교사용/아동용 토글, 회원가입 선택지, 내 정보 수정 선택지가 함께 쓴다.
+// 테두리 두께나 색을 바꿀 일이 있으면 여기만 고치면 된다.
+internal fun Modifier.kidsSelectedBorder(isSelected: Boolean, corner: Dp): Modifier =
+    if (isSelected) border(1.dp, Normal, RoundedCornerShape(corner)) else this
+
+// ============================================================
 // 교사용 / 아동용 토글 (150 x 50, 사이 간격 29)
 // ============================================================
 @Composable
@@ -380,6 +388,7 @@ private fun KidsToggleButton(
             .height(KidsItemHeight)
             .clip(RoundedCornerShape(KidsCorner))
             .background(if (isSelected) LightHover else GreyLightHover)
+            .kidsSelectedBorder(isSelected, KidsCorner)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -409,6 +418,7 @@ fun KidsSelectablePill(
             .height(KidsItemHeight)
             .clip(RoundedCornerShape(KidsPillCorner))
             .background(if (isSelected) LightHover else GreyLightHover)
+            .kidsSelectedBorder(isSelected, KidsPillCorner)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {

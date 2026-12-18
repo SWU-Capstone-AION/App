@@ -91,7 +91,7 @@ fun KidsMyInfoScreen(
 
         // ===== 감각 자극 =====
         Spacer(Modifier.height(SectionTopGap))
-        KidsInfoLabel("민감하게 반응하는 감각 자극")
+        KidsInfoLabel("민감하게 반응하는 감각 자극", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
         sensitiveStimuli.forEachIndexed { index, tag ->
             if (index > 0) Spacer(Modifier.height(PillGap))
@@ -102,7 +102,7 @@ fun KidsMyInfoScreen(
 
         // ===== 행동 특성 =====
         Spacer(Modifier.height(SectionTopGap))
-        KidsInfoLabel("주로 나타나는 행동 특성")
+        KidsInfoLabel("주로 나타나는 행동 특성", Modifier.fillMaxWidth())
         Spacer(Modifier.height(SectionLabelGap))
         behaviorTraits.forEachIndexed { index, tag ->
             if (index > 0) Spacer(Modifier.height(PillGap))
@@ -176,6 +176,7 @@ internal fun KidsInfoPill(
             .height(KidsItemHeight)
             .clip(RoundedCornerShape(KidsPillCorner))
             .background(if (isSelected) LightHover else GreyLightHover)
+            .kidsSelectedBorder(isSelected, KidsPillCorner)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
         contentAlignment = Alignment.Center
     ) {
