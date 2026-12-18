@@ -85,6 +85,13 @@ class BoardGameEngine(
     private var anchorCenter: Vec2? = null
     private var anchorS = 0f
 
+    /**
+     * 기준점 고정 여부. 시작 직후 잠깐만 어깨를 따라가 자리를 잡고, 그 뒤로는 칠판을 화면에 고정한다.
+     * 아이가 몸을 움직여도 칠판이 따라오지 않는다.
+     */
+    private var anchorLocked = false
+    private var anchorFrames = 0
+
     private var lastUpdateMs = 0L
     private var idleElapsedMs = 0L
     private var lastActiveAt = 0L
@@ -93,6 +100,8 @@ class BoardGameEngine(
         dirt.fill(1f)
         anchorCenter = null
         anchorS = 0f
+        anchorLocked = false
+        anchorFrames = 0
         lastUpdateMs = 0L
         idleElapsedMs = 0L
     }
@@ -114,10 +123,17 @@ class BoardGameEngine(
         // 어깨가 안 잡히면 아이가 자리에 없는 것. 게임을 멈추고 무반응 타이머도 세지 않는다.
         if (ls == null || rs == null) return snapshot(poseVisible = false)
 
-        updateAnchor(ls, rs)
+        // 고정되기 전까지만 어깨를 따라간다. 고정된 뒤에는 칠판이 움직이지 않는다.
+        if (!anchorLocked) {
+            updateAnchor(ls, rs)
+            if (anchorS > 1f) anchorFrames++
+            if (anchorFrames >= ANCHOR_LOCK_FRAMES) anchorLocked = true
+        }
         val center = anchorCenter ?: return snapshot(poseVisible = false)
         val s = anchorS
         if (s <= 1f) return snapshot(poseVisible = false)
+        // 자리 잡는 동안에는 칠판을 아직 띄우지 않는다. 나타나는 순간부터 제자리에 고정된다.
+        if (!anchorLocked) return snapshot(poseVisible = true)
 
         val rect = boardRect(center, s, pose.viewWidth, pose.viewHeight)
         val eraserRadius = eraserRadiusInS * s
@@ -273,6 +289,8 @@ class BoardGameEngine(
 
     private companion object {
         const val SMOOTHING = 0.25f
+        /** 어깨를 따라가며 자리 잡는 프레임 수. 이후 칠판을 고정한다 (약 0.5초) */
+        const val ANCHOR_LOCK_FRAMES = 15
         /** 이보다 옅어지면 그리지 않는다 */
         const val VISIBLE_MIN = 0.02f
         /** 지웠다고 인정하는 최소 변화량 (무반응 타이머 판정용) */

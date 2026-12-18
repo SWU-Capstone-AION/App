@@ -9,10 +9,26 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.wear.ambient.AmbientLifecycleObserver
 import androidx.wear.compose.material3.MaterialTheme
 
 /** 화면은 상태 표시와 버튼만 한다. 측정·전송은 HeartRateService가 한다. 화면 디자인은 WatchScreens.kt */
 class MainActivity : ComponentActivity() {
+
+    /** 화면이 꺼져 저전력(앰비언트) 상태인지. 이 동안은 어두운 화면만 그린다 */
+    private val ambient = mutableStateOf(false)
+
+    /**
+     * 앰비언트 모드를 지원하면, 화면이 꺼졌다 켜져도 시계 화면으로 돌아가지 않고 이 앱이 그대로 남는다.
+     * (지원하지 않으면 워치가 약 1분 뒤 시계 화면으로 돌아가서 교사가 "앱이 꺼졌다"고 느꼈다.)
+     * 측정 자체는 원래도 포그라운드 서비스라 화면과 상관없이 이어진다.
+     */
+    private val ambientObserver = AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+        override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { ambient.value = true }
+        override fun onExitAmbient() { ambient.value = false }
+        override fun onUpdateAmbient() = Unit
+    })
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -27,6 +43,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycle.addObserver(ambientObserver)
         // 디자인 확인용: adb shell am start -n com.aion.hrtest/.MainActivity --es demo DISCONNECTED
         val demo = intent.getStringExtra("demo")?.let { runCatching { WatchScreen.valueOf(it) }.getOrNull() }
 
@@ -38,6 +55,7 @@ class MainActivity : ComponentActivity() {
                 val bpm by HrServiceState.bpm.collectAsState()
                 val target by TabletLink.chosen.collectAsState()
                 val found by TabletLink.found.collectAsState()
+                val stage by TabletLink.stage.collectAsState()
 
                 AionWatchApp(
                     screen = demo ?: screenOf(running, worn, connected),
@@ -49,6 +67,8 @@ class MainActivity : ComponentActivity() {
                     target = target,
                     found = found,
                     onChooseTarget = { TabletLink.choose(it) },
+                    stage = stage,
+                    ambient = ambient.value,
                 )
             }
         }

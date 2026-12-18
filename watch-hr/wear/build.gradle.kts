@@ -44,6 +44,8 @@ dependencies {
     // 포그라운드 서비스 (화면이 꺼져도 측정 유지)
     implementation("androidx.lifecycle:lifecycle-service:2.10.0")
     implementation("androidx.wear:wear-ongoing:1.1.0")
+    // 화면이 꺼져도(앰비언트) 앱을 앞에 둔 채 시계 화면으로 돌아가지 않게
+    implementation("androidx.wear:wear:1.3.0")
     implementation("androidx.core:core-ktx:1.18.0")
 
     // 화면 디자인: 아이콘 + Android Studio 미리보기 (Compose UI 1.9.2에 맞춤)
