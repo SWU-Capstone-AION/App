@@ -15,7 +15,6 @@
 
 ## 주요 화면
 
-교사용 이미지는 디자인 시안을 바탕으로 했으며, 이름과 수치는 예시입니다.
 
 ### 교사용
 
@@ -59,7 +58,6 @@ flowchart TD
 - 규칙모델이 바뀐 과정: [docs/RULE_MODEL_VERSIONS.md](docs/RULE_MODEL_VERSIONS.md)
 - 워치 심박 측정과 전송: [watch-hr/README.md](watch-hr/README.md)
 
-> AION은 교사의 관찰을 돕는 도구이며, 의료 진단을 하지 않습니다.
 
 ## 폴더 구조
 
